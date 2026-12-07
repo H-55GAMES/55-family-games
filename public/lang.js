@@ -1,0 +1,255 @@
+// 55 Family Games - اللغات: عربي وإنجليزي
+// النصوص بالكود مكتوبة بالعربي، وهون ترجمتها للإنجليزي
+let LANG = (() => { try { const s = localStorage.getItem('lang55'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
+let TR_READY = false;
+document.addEventListener('DOMContentLoaded', () => { TR_READY = true; });
+const APP_NAME = { ar: 'ألعاب 55 العائلية', en: '55 Family Games' };
+function appName(l) { return APP_NAME[l || LANG]; }
+const _AR = /[؀-ۿ]/, _trCache = new Map();
+function TR(s, lang) {
+  if (typeof s !== 'string') return s;
+  const l = lang || LANG;
+  if (l === 'ar' || !_AR.test(s)) return s;
+  if (!TR_READY && !lang) return s; // وقت التحميل: منخلي النص الأصلي، ومنترجمه وقت العرض
+  let r = _trCache.get(s); if (r !== undefined) return r;
+  const k = s.trim();
+  if (EN[k] !== undefined) r = s.replace(k, EN[k]);
+  else r = s.replace(/[؀-ۿ][؀-ۿً-ٟ …،؟!:«»]*/g, (run) => { const q = run.trim(); const v = EN[q] !== undefined ? EN[q] : EN[q.replace(/[!:…،]+$/, '')]; return v !== undefined ? run.replace(q, v) : run; });
+  if (_trCache.size > 4000) _trCache.clear();
+  _trCache.set(s, r); return r;
+}
+function trDeep(o, lang) {
+  if (typeof o === 'string') return TR(o, lang);
+  if (Array.isArray(o)) return o.map((v) => trDeep(v, lang));
+  if (o && typeof o === 'object') { const r = {}; for (const k in o) r[k] = (k === 'av' || k === 'color' || k === 'dw') ? o[k] : trDeep(o[k], lang); return r; }
+  return o;
+}
+function setDir() { document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr'; document.documentElement.lang = LANG; document.title = appName() + (document.getElementById('app') ? (LANG === 'ar' ? ' - ذراع التحكم' : ' - Controller') : ''); trDOM(document.body); }
+const _orig = new WeakMap();
+function trDOM(root) { // بيترجم أي نص عربي ضل بالصفحة
+  if (!root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { let o = _orig.get(n); if (o === undefined) { if (!_AR.test(n.nodeValue)) continue; o = n.nodeValue; _orig.set(n, o); } const v = TR(o); if (n.nodeValue !== v) n.nodeValue = v; }
+  root.querySelectorAll && root.querySelectorAll('[placeholder]').forEach((el) => { if (!el.dataset.ph) el.dataset.ph = el.placeholder; el.placeholder = TR(el.dataset.ph); });
+}
+function saveLang(l) { LANG = l; try { localStorage.setItem('lang55', l); } catch (e) {} document.documentElement.lang = l; }
+// زر اللغة على الجوال/الصفحة (علم الإنجليزي أو حرف ع)
+const FLAG_SVG = {
+  en: '<svg viewBox="0 0 60 36" width="30" height="18"><rect width="60" height="36" fill="#012169"/><path d="M0 0L60 36M60 0L0 36" stroke="#fff" stroke-width="7"/><path d="M0 0L60 36M60 0L0 36" stroke="#C8102E" stroke-width="3"/><path d="M30 0V36M0 18H60" stroke="#fff" stroke-width="11"/><path d="M30 0V36M0 18H60" stroke="#C8102E" stroke-width="6"/></svg>',
+  ar: '<svg viewBox="0 0 60 36" width="30" height="18"><rect width="60" height="36" rx="4" fill="#16a34a"/><text x="30" y="27" font-size="26" font-weight="800" text-anchor="middle" fill="#fff" font-family="Baloo Bhaijaan 2, sans-serif">ع</text></svg>',
+};
+function langBtnHTML() { return `<button class="langbtn" id="langBtn" type="button">${FLAG_SVG[LANG]}<span>${LANG === 'ar' ? 'العربية' : 'English'}</span></button>`; }
+
+const EN = {
+  // الاسم والشعار
+  'لمّة': '55 Family Games',
+  'ميني جيمز وتحديات للعيلة والأصحاب': 'Mini games & challenges for family and friends',
+  // اللوبي والشاشة الكبيرة
+  'ادخل من جوالك': 'Join from your phone',
+  'عم نجهّز…': 'Getting ready…',
+  'عم نجهّز الغرفة…': 'Setting up the room…',
+  'امسح الرمز بكاميرا جوالك': 'Scan the code with your phone camera',
+  'أو افتح': 'or open',
+  'بانتظار اللاعبين… امسحوا الرمز 📱': 'Waiting for players… scan the code 📱',
+  'لازم يدخل لاعب واحد على الأقل من جواله': 'At least one player needs to join from a phone',
+  'هو المسؤول، بيبدأ من جواله  •': 'is the host and starts from their phone  •',
+  'هو المسؤول، بيبدأ من جواله': 'is the host and starts from their phone',
+  'لاعبين': 'players',
+  'زر + و − بالكيبورد لإضافة بوتات': 'Press + and − on the keyboard to add bots',
+  'اضغط على الشاشة لتشغيل الصوت وملء الشاشة': 'Tap the screen for sound and full screen',
+  'بوت': 'Bot',
+  'بوت زعتر': 'Zaatar Bot', 'بوت فلفل': 'Pepper Bot', 'بوت كعكة': 'Cookie Bot', 'بوت بندق': 'Hazel Bot',
+  'بوت سمسم': 'Sesame Bot', 'بوت لولو': 'Lulu Bot', 'بوت توتو': 'Toto Bot', 'بوت شطّة': 'Chili Bot',
+  'باقي لاعب واحد!': '1 player left!',
+  'الأول': '1st', 'الثاني': '2nd', 'الثالث': '3rd', 'الرابع': '4th', 'الخامس': '5th', 'السادس': '6th', 'السابع': '7th', 'الثامن': '8th',
+  'عصا تحكم + زر': 'Joystick + button', 'زر كبير': 'One big button', 'زرّين: يمين ويسار': 'Two buttons: left and right', 'أزرار ملونة': 'Colored buttons', 'لوحة رسم أو إيموجي': 'Drawing pad or emoji',
+  'الجولة': 'Round', 'جولة': 'Round', 'من': 'of', 'سؤال': 'Question', 'حفرة': 'Hole',
+  'آخر جولة خلصت… مين البطل؟ 🥁': 'Last round is over… who is the champion? 🥁',
+  'نتيجة': 'Results:',
+  'الترتيب العام': 'Overall standings',
+  'اللعبة الجاية': 'Next game',
+  'اللعبة متوقفة مؤقتاً': 'Game paused',
+  'ناطرين اللاعبين الجداد…': 'Waiting for new players…',
+  'بتبلّش من صفر نقاط': 'You start with zero points',
+  'بطل السهرة!': 'Champion of the night!',
+  'بطل السهرة! 👑': 'Champion of the night! 👑',
+  'المجموع': 'Total', 'المركز': 'Place', 'مجموعك': 'Your total', 'نقطة': 'points', 'نقاط  •  المجموع': 'pts  •  Total',
+  'ربحت! 🏆': 'You won! 🏆',
+  'جاهزين؟': 'Ready?', 'جاهزين! يلا 🚀': 'Ready! Go 🚀', 'يلا!': 'Go!',
+  'كيف بدكم تلعبوا؟': 'How do you want to play?',
+  'ألعاب عشوائية… أو المسؤول بيختار بإيده': 'Random games… or the host picks them',
+  'المسؤول بيضغط «ابدأ» من جواله، أو «خلط جديد» لتشكيلة تانية': 'The host presses "Start" on their phone, or "Reshuffle" for a new mix',
+  'ما في ألعاب مختارة لسا… (رح تنخلط عشوائياً)': 'No games picked yet… (they will be shuffled)',
+  'ألعاب': 'games', 'ألعاب عشوائية': 'random games', 'ألعاب مختارة': 'games picked', 'عشوائية': 'random', 'مختارة': 'picked', 'الكل': 'All', 'بختار': 'Pick', 'بإيدي': 'myself',
+  'لعبة': 'games', 'لعبة متوفرة': 'games available',
+  '«إنهاء» بيطلّع الفايزين حسب النقاط هلق': '"End" shows the winners by points right now',
+  'الأسرع!': 'Fastest!',
+  'ولا حدا! 😅': 'Nobody! 😅',
+  'تعادل!': 'Draw!',
+  'رح تدخل معنا بالجولة الجاية': "You'll join us in the next round",
+  'في لعبة شغالة هلق، رح تدخل معنا بالجولة الجاية': "A game is running now, you'll join in the next round",
+  'أهلاً': 'Hi',
+  'دخلت! +': 'In! +',
+  'خلص الوقت ⏰': "Time's up ⏰",
+  'الجواب الصح:': 'Right answer:',
+  'غلط ❌': 'Wrong ❌', 'صح! ✅': 'Correct! ✅', 'صح! استعد للجولة الجاية': 'Correct! Get ready for the next round',
+  'ممتاز!': 'Perfect!', 'بكّير!': 'Too early!', 'لا تستعجل!': "Don't rush!", 'مش هلق!': 'Not now!',
+  'استعد…': 'Get ready…', 'استعد! 👀': 'Get ready! 👀', 'استعد! 🧠': 'Get ready! 🧠',
+  'جهّز حالك!': 'Get ready!', 'جهّز حالك ترسم!': 'Get ready to draw!',
+  'ركّز على الشاشة!': 'Watch the screen!', 'ركّز على الشاشة واحفظ الترتيب': 'Watch the screen and remember the order',
+  'شوف الشاشة الكبيرة 👀': 'Look at the big screen 👀', 'شوف القائمة على الشاشة الكبيرة': 'See the list on the big screen',
+  'استنى شوي ⏳': 'Wait a moment ⏳', 'استنى نهاية الجولة وشجّع الباقيين 📣': 'Wait for the round to end and cheer the others 📣',
+  'الأجوبة رح تطلع هون على جوالك': 'The answers will show up here on your phone',
+  'خلص برجك!': 'Your tower is done!', 'خلص وقت الحفرة': "Hole time's up", 'خلصت الحفر!': 'All holes done!', 'الحفرة الجاية!': 'Next hole!',
+  'وصلت الأول! 🏁': 'You finished first! 🏁', 'وصلت! 🏁': 'You made it! 🏁',
+  'جوووول!': 'GOOOAL!', 'الأحمر ربح!': 'Red wins!', 'الأزرق ربح!': 'Blue wins!',
+  'ث': 's',
+  // أسباب الخروج
+  'انسحقت! 🪨': 'Crushed! 🪨', 'انضربت! 💥': 'Hit! 💥', 'انفجرت فيك! 💥': 'It blew up on you! 💥', 'انفجرت! 💥': 'Boom! 💥',
+  'الوحش أكلك! 👹': 'The monster got you! 👹', 'خبطت! 🐍': 'Crashed! 🐍', 'خلصت قلوبك! 💔': 'Out of hearts! 💔',
+  'وقعت! 😵': 'You fell! 😵', 'وقعت! 🪵': 'You fell! 🪵', 'ما لقيت كرسي! 🪑': 'No chair for you! 🪑',
+  // أزرار الجوال
+  'دفعة 💥': 'Push 💥', 'دفشة ⚡': 'Shove ⚡', 'اندفاع ⚡': 'Dash ⚡', 'هروب ⚡': 'Escape ⚡', 'سرعة ⚡': 'Speed ⚡', 'تيربو 🔥': 'Turbo 🔥',
+  'شوط ⚽': 'Kick ⚽', 'اضرب ⛳': 'Hit ⛳', 'اصطاد 🎣': 'Catch 🎣', 'قنبلة 💣': 'Bomb 💣', 'قفزة 🦘': 'Jump 🦘', 'نطّ! 🦘': 'Jump! 🦘',
+  'وقّف! ✋': 'Stop! ✋', 'ارمي! 🎯': 'Throw! 🎯', 'شدّ! 💪': 'Pull! 💪', 'نزّل! ⬇️': 'Drop! ⬇️', 'اقعد! 🪑': 'Sit! 🪑', 'اقعدوا!!': 'SIT!!',
+  'اضغط!': 'Tap!', 'اضغط بسرعة!': 'Tap fast!', 'اضغط اضغط اضغط! 👆': 'Tap tap tap! 👆', 'اضغط اللون!': 'Tap the color!',
+  'كرّر!': 'Repeat!', '👆 كرّروا من الجوال!': '👆 Repeat it on your phone!', '👀 احفظ…': '👀 Remember…', '🤫 عدّ براسك…': '🤫 Count in your head…',
+  'تجنّب النيازك!': 'Dodge the meteors!', 'ادفعهم برّا الحلبة!': 'Push them off the ring!',
+  'حط إصبعك بأي مكان وحرّك 👆': 'Put your finger anywhere and move 👆',
+  // شاشة الجوال
+  'اسمك': 'Your name',
+  'ميني جيمز وتحديات للعيلة والأصحاب. شو هاد الجهاز؟': 'Mini games & challenges for family and friends. What is this device?',
+  'الشاشة الكبيرة': 'Big screen', 'للكمبيوتر أو التلفزيون، هون بتنعرض اللعبة': 'For a computer or TV, the game shows here',
+  'أنا لاعب': "I'm a player", 'للجوال، بيصير ذراع تحكم': 'For phones, it becomes a controller',
+  'افتح هالصفحة على الكمبيوتر واختار «الشاشة الكبيرة»، وعلى الجوال افتح نفس الرابط واختار «أنا لاعب».': 'Open this page on the computer and choose "Big screen", and on the phone open the same link and choose "I\'m a player".',
+  '↩ تغيير الجهاز': '↩ Change device', 'أو افتح نفس الصفحة واختار «أنا لاعب»': 'or open the same page and choose "I\'m a player"', 'عم نتصل…': 'Connecting…', 'لفّ جوالك بالعرض 📱↔️': 'Turn your phone sideways 📱↔️', 'اللعب أحلى وأسهل هيك': "It's easier and more fun this way",
+  'يلا ندخل! 🎮': "Let's go! 🎮", 'اكتب رمز الغرفة اللي على الشاشة، واسمك': 'Type the room code from the screen, and your name',
+  '<button id="back" class="btn sm grey">↩ رجوع</button>': '<button id="back" class="btn sm grey">↩ Back</button>',
+  '↩ رجوع': '↩ Back', 'عم ندخل…': 'Joining…', 'الرمز غلط أو الغرفة مش موجودة': 'Wrong code or the room does not exist',
+  'الغرفة مليانة (8 لاعبين)': 'The room is full (8 players)', 'صار خطأ، جرّب كمان مرة': 'Something went wrong, try again',
+  'انقطع الاتصال… عم نرجع نتصل': 'Connection lost… reconnecting', 'انقطع الاتصال بالسيرفر… عم نحاول نرجع': 'Lost the server… trying to reconnect',
+  'الشاشة الكبيرة انقطعت… عم نستناها ترجع': 'The big screen disconnected… waiting for it',
+  'الشاشة سكّرت الغرفة. امسح الرمز الجديد.': 'The screen closed the room. Scan the new code.',
+  'أنت جوّا! 🎉': "You're in! 🎉", 'امسح الرمز وادخل': 'Scan the code and join',
+  'أنت المسؤول 👑 لما الكل يدخل، اضغط «اختيار الألعاب»': 'You are the host 👑 When everyone is in, press "Choose games"',
+  'اختار لونك، واستنى': 'Pick your color and wait for', 'يختار الألعاب': 'to pick the games',
+  'عم يختار الألعاب… شوف الشاشة الكبيرة': 'is picking the games… look at the big screen', 'عم يختار…': 'is picking…',
+  'بيقدر يبدأ فوراً من جواله': 'can start right away from their phone',
+  '👑 اختيار الألعاب': '👑 Choose games', 'اختيار الألعاب': 'Choose games', '👑 المسؤول': '👑 Host',
+  '➕ بوت': '➕ Bot', '➖ بوت': '➖ Bot', '👋 سلّم عالكل': '👋 Say hi', 'حيوان': 'Animal', 'لون': 'Color', 'قبعة': 'Hat', 'وجه': 'Face', 'لبس': 'Outfit',
+  'ابدأ': 'Start', 'ابدأ اللعب': 'Start playing', '🔀 خلط جديد': '🔀 Reshuffle',
+  '<b>كمّل</b>': '<b>Continue</b>', '<b>وقفة</b>': '<b>Pause</b>', 'كمّل': 'Continue', 'وقفة': 'Pause', 'التالي': 'Next',
+  'ضيف صديق': 'Add a friend', 'خبّي الرمز': 'Hide the code', 'إنهاء': 'End', 'إنهاء اللعبة': 'End game', 'من الأول': 'Start over', 'رجوع للبداية': 'Back to start',
+  'متأكد؟ اضغط كمان': 'Sure? Tap again', '<br>باقي': '<br>', 'باقي': '',
+  'صديق': 'Friend', 'ما تفرجي جوالك لحدا!': "Don't show your phone to anyone!",
+  'هاد إيموجيك 🤫 لا تقول اسمه!': "This is your emoji 🤫 Don't say its name!",
+  '🗣️ كل واحد يوصف إيموجيه بكلمة… بدون ما يقول اسمه!': '🗣️ Everyone describes their emoji in one word… without saying it!',
+  'خلصنا حكي، يلا نصوّت': "Done talking, let's vote", '🗳️ مين الكذّاب؟': '🗳️ Who is the liar?', 'مين الكذّاب؟ 🕵️': 'Who is the liar? 🕵️',
+  'انمسك الكذّاب! 🕵️': 'Liar caught! 🕵️', 'الكذّاب ضحك عليكم! 😎': 'The liar fooled you! 😎',
+  // الرسم
+  '🎨 ارسم!': '🎨 Draw!', 'ارسم!': 'Draw!', 'دورك ترسم هاد! 🎨': 'Your turn to draw this! 🎨', 'شو عم يرسم؟': 'What are they drawing?',
+  'دور': '', 'يرسم… جهّز حالك تخمّن': 'is drawing… get ready to guess', 'عرفوا)': 'guessed)', 'عرفوا': 'guessed',
+  'صوّت لأحلى رسمة!': 'Vote for the best drawing!', 'مين أحسن رسّام؟': 'Who is the best artist?',
+  '⌫ تراجع': '⌫ Undo', '🗑️ امسح': '🗑️ Clear',
+  // أسماء الألعاب وتصنيفاتها
+  'تحدّي الفريق': 'Team challenge', 'تعاون': 'Co-op', 'أكشن': 'Action', 'تركيز': 'Focus', 'توازن': 'Balance', 'توقيت': 'Timing', 'دقّة': 'Precision',
+  'ذاكرة': 'Memory', 'ذكاء': 'Brains', 'رد فعل': 'Reflex', 'رسم': 'Drawing', 'سباق': 'Race', 'سرعة': 'Speed', 'فرق': 'Teams', 'نجاة': 'Survival', 'هادية': 'Calm',
+  'حلبة الدفع': 'Sumo Ring', 'مطر النيازك': 'Meteor Shower', 'صيد النجوم': 'Star Catcher', 'سباق الأصابع': 'Finger Race', 'اضغط بسرعة!': 'Tap fast!',
+  'حسبة سريعة': 'Quick Math', 'ارسم وخمّن': 'Draw & Guess', 'ذاكرة الألوان': 'Color Memory', 'عدّ بسرعة': 'Count Fast', 'وين المختلف؟': 'Odd One Out',
+  'كرة القدم': 'Soccer', 'سيارات التصادم': 'Bumper Cars', 'أنا طابة جولف': "I'm a Golf Ball", 'ملك التلة': 'King of the Hill', 'القنبلة الساخنة': 'Hot Bomb',
+  'الأرض اللي بتختفي': 'Vanishing Floor', 'فقّع البالونات': 'Pop the Balloons', 'الأفاعي': 'Snakes', 'اهرب من الوحش': 'Run from the Monster',
+  'صيد السمك': 'Fishing', 'سباق الجليد': 'Ice Race', 'لمّ الفواكه': 'Fruit Catch', 'وقّف على 10': 'Stop at 10', 'رمي السهام': 'Darts',
+  'وقّف المؤشر': 'Stop the Needle', 'قفز الحواجز': 'Hurdles', 'اضغط اللون': 'Tap the Color', 'شدّ الحبل': 'Tug of War', 'كروت الذاكرة': 'Memory Cards',
+  'مين اختفى؟': "What's Missing?", 'لعبة الكاسات': 'Cups Game', 'كمّل النمط': 'Complete the Pattern', 'الأكبر والأصغر': 'Biggest & Smallest',
+  'المتاهة': 'The Maze', 'ركّب الصورة': 'Picture Puzzle', 'الكراسي الموسيقية': 'Musical Chairs', 'الخشبة المتوازنة': 'Balance Plank',
+  'برج المكعبات': 'Block Tower', 'حرب القنابل': 'Bomb War', 'احموا الكعكة': 'Guard the Cake',
+  // الشرح والتلميحات
+  'ادفعوا بعض برّا الحلبة! الحلبة عم تصغر مع الوقت، وآخر واحد بيضل فوقها هو الفائز.': 'Push each other off the ring! The ring shrinks over time, and the last one standing wins.',
+  'حرّك بالعصا، واضغط "دفعة" لتندفع وتضرب غيرك برّا': 'Move with the stick, and press "Push" to dash and knock others out',
+  'النيازك عم تنزل من السما! تحرّك يمين ويسار وتجنّبها. آخر واحد بيضل عايش بيربح.': 'Meteors are falling from the sky! Move left and right to dodge them. The last one alive wins.',
+  'استعمل الزرّين ◀ ▶ لتتحرك وتهرب من النيازك': 'Use the ◀ ▶ buttons to move and dodge the meteors',
+  'لمّوا أكبر عدد من النجوم خلال 45 ثانية! إذا انفجرت قنبلة جنبك أو حدا اندفع عليك، بتوقع منك نجوم.': 'Collect as many stars as you can in 45 seconds! If a bomb explodes near you or someone dashes into you, you drop stars.',
+  'حرّك بالعصا لتلم النجوم، والزر للاندفاع وخطف النجوم من غيرك': 'Move with the stick to collect stars, and use the button to dash and steal stars',
+  'كل ضغطة على جوالك بتقدّم شخصيتك خطوة لقدّام. أول واحد بيوصل لخط النهاية بيربح! (مسموح إصبعين 😉)': 'Every tap moves your character one step forward. First to the finish line wins! (Two fingers allowed 😉)',
+  'اضغط على الزر الكبير بأسرع ما يمكن!': 'Tap the big button as fast as you can!',
+  'استنوا لحد ما الدائرة تصير خضرا وتكتب "اضغط!" وبعدين اضغطوا بأسرع ما يمكن. اللي بيضغط بكّير بيخسر الجولة… وانتبهوا من الخدع 😈': 'Wait until the circle turns green and says "Tap!", then tap as fast as you can. Tap too early and you lose the round… watch out for tricks 😈',
+  'استنى اللون الأخضر، وبعدها اضغط بسرعة!': 'Wait for green, then tap fast!',
+  'سؤال حساب بيطلع على الشاشة، والأجوبة بتطلع على جوالك. الأسرع بالجواب الصح بياخد نقاط أكتر!': 'A math question appears on the screen and the answers on your phone. The fastest right answer gets more points!',
+  'شوف السؤال على الشاشة الكبيرة واختار الجواب الصح من جوالك': 'Read the question on the big screen and pick the right answer on your phone',
+  'كل جولة لاعب بيطلعله إيموجي على جواله وبيرسمه. الباقي بيشوفوا الرسمة على الشاشة وبيختاروا الإيموجي الصح من جوالاتهم. الأسرع بياخد نقاط أكتر، والرسّام بياخد نقاط عن كل واحد عرف!': 'Each round one player gets an emoji on their phone and draws it. The others watch the drawing on the screen and pick the right emoji on their phones. Faster guesses get more points, and the artist scores for everyone who guessed!',
+  'إذا دورك: ارسم الإيموجي اللي على جوالك. إذا مش دورك: اختار شو عم يرسم': 'Your turn: draw the emoji on your phone. Not your turn: guess what is being drawn',
+  'الشاشة بتضوّي الألوان بترتيب معيّن، وأنتو بتكرروه من جوالاتكم. كل جولة بيزيد لون. اللي بيغلط بيطلع، وآخر واحد بيضل هو البطل!': 'The screen lights up colors in an order, and you repeat it on your phones. Each round adds one more color. Make a mistake and you are out. The last one left is the champion!',
+  'احفظ ترتيب الألوان اللي بتضوي، وبعدين كرّره من جوالك': 'Remember the order of the colors, then repeat it on your phone',
+  'احفظ الترتيب': 'Remember the order',
+  'شوية أشكال بتطلع على الشاشة لثواني قليلة وبعدين بتختفي. عدّوا الشكل المطلوب بسرعة واختاروا العدد الصح من جوالاتكم!': 'Some shapes show up on the screen for a few seconds and then disappear. Count the asked shape fast and pick the right number on your phones!',
+  'عدّ الشكل اللي فوق، وبعدين اختار الرقم الصح': 'Count the shape shown at the top, then pick the right number',
+  'الشاشة مقسومة لأربع مربعات، وكلها نفس الشكل… إلا واحد مختلف! لاقيه واختار لون المربع اللي فيه من جوالك.': 'The screen is split into boxes with the same picture… except one that is different! Find it and pick its box on your phone.',
+  'دوّر على الشكل المختلف، واختار لون مربعه': 'Find the different one and pick its box',
+  'فريقين: الأحمر ضد الأزرق. دفّشوا الطابة لجوّا مرمى الفريق التاني! الزر بيعطيك اندفاعة قوية للشوط.': "Two teams: Red vs Blue. Push the ball into the other team's goal! The button gives you a strong kick.",
+  'حرّك بالعصا، واضغط الزر لتشوط بقوة': 'Move with the stick, and press the button to kick hard',
+  'كل واحد عنده 3 قلوب. الحيطان مكهربة، والحلبة عم تصغر وتصغر مع الوقت! ادفش غيرك عالحيط لتنقّص قلوبه. آخر سيارة بتضل شغّالة بتربح.': 'Everyone has 3 hearts. The walls are electric, and the arena keeps shrinking! Push others into the walls to take their hearts. The last car running wins.',
+  'سوق بالعصا، والزر للتيربو. لا تخبط بالحيط!': "Drive with the stick, button for turbo. Don't hit the wall!",
+  'أنت طابة جولف! وجّه حالك بالعصا (كل ما تبعدها أكتر الضربة أقوى) واضغط «اضرب» لتنزت حالك. أول واحد بيفوت بالحفرة بياخد نقاط أكتر. 3 حفر، وانتبه من المي والرمل!': 'You are a golf ball! Aim with the stick (pull further for a stronger shot) and press "Hit" to launch yourself. First into the hole gets the most points. 3 holes, watch out for water and sand!',
+  'وجّه بالعصا واضغط «اضرب». كل ما تبعد العصا أكتر، الضربة أقوى': 'Aim with the stick and press "Hit". The further you pull, the stronger the shot',
+  'في دائرة ذهبية بتتنقّل كل شوي. كل ما تضل جوّاها لحالك بتجمع نقاط أسرع. ادفش الباقي لبرّا وكون ملك التلة!': 'A golden circle keeps moving around. Stay inside it alone to score faster. Push the others out and be King of the Hill!',
+  'روح عالدائرة الذهبية وضل فيها، وادفش اللي بيفوت عليك': 'Go to the golden circle, stay in it, and push out anyone who comes in',
+  'متاهة وفيها قنبلة مع واحد منكم! اللي معه القنبلة لازم يلحق حدا ويلمسه ليعطيه ياها قبل ما تنفجر. الباقي يهربوا بين الحيطان. آخر واحد بيضل بيربح.': 'A maze with a bomb carried by one of you! Whoever has the bomb must chase and touch someone to pass it before it explodes. Everyone else runs through the maze. The last one left wins.',
+  'إذا معك القنبلة: الحق غيرك والمسه. إذا لا: اهرب بالمتاهة!': 'Got the bomb? Chase someone and touch them. If not, run through the maze!',
+  'البلاط بيتشقق وبيوقع إذا وقفت عليه كتير، وكل شوي بتوقع بلاطات لحالها! ضل تتحرك ودوّر على بلاط سليم. الزر بيخليك تنط فوق الفراغ. آخر واحد بيضل فوق بيربح.': 'Tiles crack and fall if you stand on them too long, and some fall by themselves! Keep moving and find solid tiles. The button lets you jump over gaps. The last one standing wins.',
+  'ما توقف عالبلاطة! ونط بالزر فوق الفراغات': "Don't stand still! Jump over the gaps with the button",
+  'البالونات طالعة من تحت! المسها لتفقعها: العادي بنقطة، الذهبي بـ3 نقاط، والشوكي بيوجعك وبينقص نقطتين. 40 ثانية.': 'Balloons are rising! Touch them to pop them: normal = 1 point, golden = 3 points, spiky hurts and takes 2 points. 40 seconds.',
+  'روح عالبالونات وفقّعها، وابعد عن الشوكي': 'Go to the balloons and pop them, avoid the spiky ones',
+  'كل واحد أفعى ما بتوقف! وجّهها بالعصا، كول التفاح لتطول، وما تخبط بذيل حدا أو بالحيط. آخر أفعى عايشة بتربح.': "Everyone is a snake that never stops! Steer with the stick, eat apples to grow, and don't hit any tail or wall. The last snake alive wins.",
+  'وجّه أفعتك بالعصا، والزر بيسرّعها شوي': 'Steer your snake with the stick; the button speeds it up',
+  'وحش جوعان عم يلحق أقرب واحد عليه! اهرب منه، والزر بيعطيك اندفاعة للهروب. كل شوي بيطلع وحش زيادة. آخر واحد بيضل بيربح.': 'A hungry monster chases the closest player! Run away, the button gives you a dash. More monsters appear over time. The last one left wins.',
+  'اهرب من الوحوش! والزر للهروب السريع': 'Run from the monsters! Button for a quick escape',
+  'حرّك صنارتك تحت المي، ولما تكون فوق سمكة اضغط «اصطاد»! كل سمكة إلها نقاط، والقرش أغلاها. انتبه من الجزمة القديمة 👢': 'Move your hook under water, and when it is over a fish press "Catch"! Each fish has points, the shark is worth the most. Watch out for the old boot 👢',
+  'حرّك الصنارة بالعصا، واضغط الزر لما تكون فوق السمكة': 'Move the hook with the stick, press the button when over a fish',
+  'سباق تزلج على الجليد! مرّ على الأعلام بالترتيب (1، 2، 3…) ولف 3 لفات. الجليد بيزحلق، فخفف قبل اللفّات!': 'Ice skating race! Pass the flags in order (1, 2, 3…) and do 3 laps. The ice is slippery, slow down before turns!',
+  'روح عالعلم اللي عليه رقمك، ولف 3 لفات': 'Go to the flag with your number, and do 3 laps',
+  'الفواكه عم تنزل من الشجرة! حرّك سلّتك يمين ويسار ولمّها. النجمة الذهبية بـ3 نقاط، والحجر بيوجّع وبينقّص. 40 ثانية.': 'Fruit is falling from the tree! Move your basket left and right to catch it. The gold star is 3 points, rocks hurt and take points. 40 seconds.',
+  'استعمل ◀ ▶ لتلم الفواكه بسلتك': 'Use ◀ ▶ to catch fruit in your basket',
+  'العداد بيبلّش يعدّ، وبعد 3 ثواني بيختفي! كمّل العدّ براسك واضغط لما تحس إنه وصل 10 بالضبط. الأقرب بيربح. 3 جولات.': 'The timer starts counting and disappears after 3 seconds! Keep counting in your head and tap when you think it hits exactly 10. Closest wins. 3 rounds.',
+  'عدّ براسك واضغط لما توصل 10': 'Count in your head and tap at 10',
+  'كل واحد عنده علامة ملونة بتتحرك فوق اللوح. اضغط لترمي سهمك لما تكون علامتك بالنص! كل واحد عنده 5 سهام، والنص بـ50 نقطة.': 'Everyone has a colored marker moving over the board. Tap to throw your dart when your marker is in the middle! 5 darts each, bullseye = 50 points.',
+  'اضغط لما علامتك تكون بنص اللوح': 'Tap when your marker is in the middle',
+  'كل واحد عنده عدّاد بإبرة رايحة جاية. اضغط لتوقّفها بالمنطقة الخضرا بالنص! كل ما تقرّب من النص بتاخد نقاط أكتر، والإبرة بتسرع بعد كل ضغطة. 5 محاولات.': 'Everyone has a gauge with a swinging needle. Tap to stop it in the green zone! The closer to the middle, the more points, and it speeds up each time. 5 tries.',
+  'اضغط لما الإبرة تكون بالنص بالأخضر': 'Tap when the needle is in the green middle',
+  'كل واحد عم يركض بخطه لحاله، وفي حواجز بالطريق. اضغط لتنط فوقها! إذا خبطت بتتعثر وبتبطّأ. أول واحد بيوصل بيربح.': 'Everyone runs in their own lane with hurdles in the way. Tap to jump over them! Hit one and you trip and slow down. First to finish wins.',
+  'اضغط لتنط لما يقرب الحاجز': 'Tap to jump when a hurdle gets close',
+  'شكل ملوّن بيطلع على الشاشة، وأنتو اضغطوا نفس اللون والشكل على جوالكم بأسرع ما يمكن! الغلط بينقّص. 12 جولة.': 'A colored shape appears on the screen, tap the same color and shape on your phone as fast as you can! Wrong taps lose points. 12 rounds.',
+  'اضغط نفس اللون والشكل اللي على الشاشة بسرعة': 'Tap the same color and shape as the screen, fast',
+  'فريقين: الأحمر ضد الأزرق. كل ضغطة بتشد الحبل لصوب فريقك! أول فريق بيجر العلامة لعنده بيربح.': 'Two teams: Red vs Blue. Every tap pulls the rope toward your team! First team to pull the marker to their side wins.',
+  'اضغط بأسرع ما يمكن لتشد الحبل لفريقك': 'Tap as fast as you can to pull for your team',
+  'شوفوا الكروت منيح قبل ما تنقلب! بعدين بيفتح كرت، ولازم تختاروا من جوالكم وين مكان الكرت التاني اللي متله.': 'Look at the cards before they flip! Then one card opens, and you pick on your phone where its matching card is.',
+  'احفظ أماكن الكروت، وبعدين اختار مكان الكرت المطابق': 'Remember where the cards are, then pick the matching one',
+  'شوية أشكال بتطلع على الشاشة، احفظوها! بعدين بيختفي واحد منها… مين اختفى؟ اختاروه من جوالكم.': 'Some shapes appear on the screen, remember them! Then one disappears… which one? Pick it on your phone.',
+  'احفظ الأشكال، وبعدين اختار اللي اختفى': 'Remember the shapes, then pick the missing one',
+  'الطابة تحت كاسة من الكاسات، والكاسات كلها متل بعض. ركّزوا منيح وهي عم تتخربط! بعدين اختاروا رقم مكان الكاسة اللي تحتها الطابة.': 'The ball is under one of the cups, and all the cups look the same. Watch closely while they shuffle! Then pick the number of the cup with the ball.',
+  'تابع الكاسة بعيونك، واختار رقم مكانها: 1 عالشمال': 'Follow the cup with your eyes and pick its number: 1 is on the left',
+  'في نمط من الأشكال عم يتكرر… شو الشكل اللي لازم يجي بعدين؟ اختاروه من جوالكم!': 'There is a repeating pattern of shapes… what comes next? Pick it on your phone!',
+  'شوف كيف الأشكال عم تتكرر، واختار اللي بعدها': 'See how the shapes repeat, and pick the next one',
+  'في ظل أسود لشكل معيّن على الشاشة. لمين هالظل؟ اختاروا الشكل الصح من جوالكم!': 'There is a black shadow on the screen. Whose shadow is it? Pick the right one on your phone!',
+  'شوف الظل، واختار الشكل اللي إله': 'Look at the shadow and pick the matching shape',
+  'إذا طلع الفيل 🐘 اختاروا الشكل الأكبر، وإذا طلعت النملة 🐜 اختاروا الأصغر! الفرق بيصير أصغر كل جولة.': 'If the elephant 🐘 shows, pick the biggest shape; if the ant 🐜 shows, pick the smallest! The difference gets smaller each round.',
+  '🐘 = الأكبر  •  🐜 = الأصغر': '🐘 = biggest  •  🐜 = smallest',
+  'متاهة كبيرة والكل بيبلّش من نفس المكان. أول واحد بيوصل للنجمة ⭐ بيربح! حرّك بالعصا ودوّر عالطريق.': 'A big maze and everyone starts at the same spot. First to reach the star ⭐ wins! Move with the stick and find the way.',
+  'حرّك بالعصا ولاقي طريقك للنجمة': 'Move with the stick and find your way to the star',
+  'صورة بتطلع شوي وبعدين بتتقسّم لقطع. بيطلعلكم قطعة وحدة… وين مكانها بالصورة؟ اختاروا المربع الصح من جوالكم.': 'A picture shows for a moment and then splits into pieces. You get one piece… where does it go? Pick the right square on your phone.',
+  'احفظ الصورة، وبعدين اختار مكان القطعة': 'Remember the picture, then pick where the piece goes',
+  'الكل بيرسم نفس الإيموجي بنفس الوقت! بعدين بتطلع كل الرسمات على الشاشة، وكل واحد بيصوّت لأحلى رسمة (مش رسمته). كل صوت بـ300 نقطة. جولتين.': 'Everyone draws the same emoji at the same time! Then all drawings show on the screen, and everyone votes for the best one (not their own). Each vote = 300 points. 2 rounds.',
+  'ارسم الإيموجي اللي على جوالك، وبعدين صوّت لأحلى رسمة': 'Draw the emoji on your phone, then vote for the best drawing',
+  'لفّوا حوالين الكراسي وهي الموسيقى شغالة. لما توقف الموسيقى، الكل بيركض ليقعد! عدد الكراسي أقل منكم بواحد، واللي ما بيلاقي كرسي بيطلع.': "Walk around the chairs while the music plays. When it stops, everyone runs to sit! There's one chair fewer than players, and whoever doesn't find a chair is out.",
+  'لما توقف الموسيقى، روح لأقرب كرسي فاضي بسرعة!': 'When the music stops, rush to the nearest empty chair!',
+  'الكل بياخد نفس الإيموجي على جواله… إلا واحد بياخد إيموجي مختلف! احكوا عنه بدون ما تقولوا اسمه، وبعدين صوّتوا مين الكذّاب. 3 جولات.': 'Everyone gets the same emoji… except one person! Describe it without saying its name, then vote for the liar. 3 rounds.',
+  'شوف إيموجيك سرّاً، احكي عنه بكلمة، وصوّت للكذّاب': 'Look at your emoji secretly, describe it in one word, and vote for the liar',
+  'كلنا فريق واحد! النمل جاي ياكل الكعكة 🎂 من كل الجهات. ادفشوه لبرّا قبل ما يوصل. كل نملة بتطلّعها بتاخد عليها نقطة. احموها 45 ثانية!': "We're one team! Ants are coming from every side to eat the cake 🎂. Push them away before they reach it. Each ant you push out is a point. Protect it for 45 seconds!",
+  'ادفش النمل لبعيد عن الكعكة بالعصا والزر': 'Push the ants away from the cake with the stick and button',
+  'كلكم واقفين على خشبة فوق صخرة، وهي بتميل حسب وزنكم! إذا تجمّعتوا بجهة وحدة بتميل وبتزحلقوا. والخشبة عم تحترق من الطرفين وتقصر… آخر واحد بيضل فوقها بيربح!': "You're all standing on a plank on a rock, and it tilts with your weight! Crowd on one side and it tips and you slide off. The plank is burning from both ends… the last one on it wins!",
+  'استعمل ◀ ▶ لتمشي، وحاول توازن الخشبة': 'Use ◀ ▶ to walk and keep the plank balanced',
+  'كل واحد عنده برج. المكعب عم يتحرك يمين ويسار، اضغط لتنزّله فوق البرج! اللي بيطلع برّا بينقص، وإذا نزّلته بالضبط بتاخد «ممتاز!». أعلى برج بيربح.': 'Everyone has a tower. The block slides left and right, tap to drop it on your tower! The overhang gets cut off, and a perfect drop gets "Perfect!". The tallest tower wins.',
+  'اضغط لما المكعب يكون فوق البرج تماماً': 'Tap when the block is right above the tower',
+  'كل واحد معه قنابل! حط قنبلة جنب الصناديق لتكسرها، أو جنب غيرك لتفجّره. ما فيك تمشي فوق القنابل. لمّ 🔥 ليوصل انفجارك أبعد، و💣 لتحط قنابل أكتر. وبعد شوي بتنزل حجار وبتصغر الخريطة! آخر واحد بيضل بيربح!': "Everyone has bombs! Place a bomb next to crates to break them, or next to others to blow them up. You can't walk over bombs. Grab 🔥 for a longer blast and 💣 for more bombs. After a while rocks fall and the map shrinks! The last one left wins!",
+  'امشي بالعصا، واضغط «قنبلة» لتحط قنبلة، وبعدين اهرب بسرعة!': 'Walk with the stick, press "Bomb" to drop a bomb, then run!',
+  'ركّز على الشاشة!': 'Watch the screen!',
+};
