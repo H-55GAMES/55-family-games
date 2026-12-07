@@ -3,7 +3,16 @@
 const W = 960, H = 540, TAU = Math.PI * 2;
 const COLORS = ['#ff4d6d', '#4dabff', '#ffd23f', '#3ee08f', '#b86bff', '#ff8c42', '#2de2e6', '#ff7eb6', '#a3e635', '#cfd8e3', '#8b5a3c', '#6366f1'];
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
-function emo(c, e, x, y, size) { c.font = `${size}px ${EMOJI_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillStyle = '#000'; c.fillText(e, x, y + size * 0.06); }
+const EMO_SPR = { '⭐': 'star', '🌟': 'star', '💣': 'p_bomb', '🪨': 'p_rock', '🌵': 'cactus1', '🐟': 'f_fish_blue', '🐠': 'f_fish_orange', '🐡': 'f_fish_pink', '🦈': 'f_fish_grey_long_a', '🦆': 's_duck_yellow',
+  '🍎': 'food_apple', '🍌': 'food_banana', '🍒': 'food_cherries', '🍇': 'food_grapes', '🍊': 'food_orange', '🍉': 'food_watermelon', '🍓': 'food_strawberry', '🍐': 'food_pear', '🍋': 'food_lemon', '🍍': 'food_pineapple', '🥥': 'food_coconut',
+  '🍅': 'food_tomato', '🧀': 'food_cheese', '🥬': 'food_cabbage', '🍞': 'food_loaf', '🥚': 'food_egg', '🍄': 'food_mushroom', '🥩': 'food_meat-raw', '🧅': 'food_onion', '🍔': 'food_burger', '🥪': 'food_sandwich', '🍕': 'food_pizza',
+  '🌮': 'food_taco', '🎂': 'food_cake-birthday', '🍩': 'food_donut-sprinkles', '🍪': 'food_cookie', '🥕': 'food_carrot', '🌽': 'food_corn', '🥦': 'food_broccoli', '🍟': 'food_fries', '🌭': 'food_hot-dog', '🧁': 'food_cupcake', '🍦': 'food_ice-cream', '🎃': 'food_pumpkin',
+  '🎯': 's_target_colored', '💎': 'gemBlue', '🪙': 'coinGold', '🔑': 'keyYellow', '❤️': 'heart', '🌲': 'treePine', '🌳': 'tree', '🏠': 'house1', '☁️': 'cloud1', '🫧': 'f_bubble_a', '🌴': 'treePalm', '🚩': 'flagRed1', '🏰': 'castleSmall', '🍯': 'food_pancakes' };
+let emoRaw = false;
+function emo(c, e, x, y, size) {
+  const sn = !emoRaw && sprOK && EMO_SPR[e];
+  if (sn) { const a = ATLAS[sn]; if (a && Math.max(a[2], a[3]) * 1.7 >= size) { const k = (size * 1.08) / Math.max(a[2], a[3]); c.drawImage(SPR, a[0], a[1], a[2], a[3], x - (a[2] * k) / 2, y - (a[3] * k) / 2, a[2] * k, a[3] * k); return; } }
+  c.font = `${size}px ${EMOJI_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillStyle = '#000'; c.fillText(e, x, y + size * 0.06); }
 const CH_COLORS = ['#ff4d6d', '#4dabff', '#f5b700', '#2fc97f'];
 const FONT = '"Baloo Bhaijaan 2", "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif';
 const POINTS = [10, 7, 5, 4, 3, 2, 1, 1];
@@ -108,6 +117,52 @@ function shapeIcon(c, i, x, y, s, color = '#fff') { // ▲ ● ■ ◆
   c.closePath(); c.fill();
 }
 // طبقة ثابتة بتنرسم مرة وحدة (خفيفة على الأجهزة الضعيفة)
+// ---------- رسومات Kenney (صور جاهزة، أسرع شي بيرسمه المتصفح) ----------
+const SPR = new Image(); let sprOK = false; const _sprHooks = []; const BGI = {};
+function onSpr(f) { _sprHooks.push(f); }
+function sprInit() {
+  if (typeof IMG_ATLAS === 'undefined' || SPR.src) return;
+  SPR.onload = () => { sprOK = true; for (const f of _sprHooks) f(); }; SPR.src = IMG_ATLAS;
+  if (typeof IMG_BGS !== 'undefined') for (const k in IMG_BGS) { const im = new Image(); im.onload = () => { for (const f of _sprHooks) f(); }; im.src = IMG_BGS[k]; BGI[k] = im; }
+}
+function spr(c, n, x, y, w, h, o) { // بيرسم من النص
+  const a = sprOK && ATLAS[n]; if (!a) return false; if (h == null) h = (w * a[3]) / a[2];
+  if (o) { c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); if (o.flip) c.scale(-1, 1); if (o.alpha != null) c.globalAlpha *= o.alpha; c.drawImage(SPR, a[0], a[1], a[2], a[3], -w / 2, -h / 2, w, h); c.restore(); }
+  else c.drawImage(SPR, a[0], a[1], a[2], a[3], x - w / 2, y - h / 2, w, h);
+  return true;
+}
+function sprB(c, n, x, y, h, o) { const a = sprOK && ATLAS[n]; if (!a) return false; return spr(c, n, x, y - h / 2, (h * a[2]) / a[3], h, o); } // من تحت
+function texFill(c, n, x, y, w, h, r = 0, ts = 48, dark = 0) { // أرضية بلاط (للطبقات المحفوظة)
+  const a = sprOK && ATLAS[n]; c.save(); rrect(c, x, y, w, h, r); c.clip();
+  if (a) { const th = (ts * a[3]) / a[2]; for (let yy = y; yy < y + h; yy += th) for (let xx = x; xx < x + w; xx += ts) c.drawImage(SPR, a[0] + 1, a[1] + 1, a[2] - 2, a[3] - 2, xx, yy, ts + 0.6, th + 0.6); }
+  if (dark) { c.fillStyle = dark > 0 ? `rgba(0,0,0,${dark})` : `rgba(255,255,255,${-dark})`; c.fillRect(x, y, w, h); }
+  c.restore(); return !!a;
+}
+function edgeShade(c, x, y, w, h, r, a = 0.35) { // ظل داخلي للأرضية بيعطي عمق
+  c.save(); rrect(c, x, y, w, h, r); c.clip(); c.lineWidth = 18; c.strokeStyle = `rgba(0,0,0,${a})`; rrect(c, x - 4, y - 4, w + 8, h + 8, r + 4); c.stroke();
+  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.18)'); c.fillStyle = g; c.fillRect(x, y, w, h); c.restore();
+}
+function scene(c, k, sy = 220, tint) { // خلفية منظر كاملة
+  const im = BGI[k]; if (!im || !im.complete || !im.naturalWidth) return false;
+  const sw = im.naturalWidth, sh = (sw * H) / W; c.drawImage(im, 0, Math.min(sy, im.naturalHeight - sh), sw, sh, 0, 0, W, H);
+  if (tint) { c.fillStyle = tint; c.fillRect(0, 0, W, H); }
+  return true;
+}
+// مؤثرات بالصور: انفجار، غبرة، لمعة
+const fxs = [];
+function boomFx(x, y, s = 80) { fxs.push({ k: 'ex', x, y, s, t: 0, d: 0.45 }); fxs.push({ k: 'puff', x, y, s: s * 1.3, t: 0, d: 0.9, vy: -30 }); }
+function puff(x, y, s = 26, d = 0.5, col) { if (fxs.length < 140) fxs.push({ k: 'puff', x, y, s, t: 0, d, vy: -20, col }); }
+function sparkle(x, y, s = 40) { fxs.push({ k: 'spark', x, y, s, t: 0, d: 0.45, r: Math.random() * 3 }); }
+function updFx(dt) { for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.t += dt; if (f.vy) f.y += f.vy * dt; if (f.t >= f.d) fxs.splice(i, 1); } }
+function drawFx(c) {
+  if (!sprOK) return;
+  for (const f of fxs) {
+    const k = f.t / f.d;
+    if (f.k === 'ex') { const fr = Math.min(4, Math.floor(k * 5)); spr(c, 'ex' + fr, f.x, f.y, f.s * (0.7 + k * 0.6)); }
+    else if (f.k === 'puff') { c.globalAlpha = (1 - k) * 0.55; spr(c, 'x_smoke_04', f.x, f.y, f.s * (0.6 + k)); c.globalAlpha = 1; }
+    else if (f.k === 'spark') { c.globalAlpha = 1 - k; spr(c, 'x_star_04', f.x, f.y, f.s * (0.5 + k), null, { rot: f.r + k * 2 }); c.globalAlpha = 1; }
+  }
+}
 const _layers = {};
 function layer(key, paint) {
   const k = (typeof K !== 'undefined' ? K : 1), id = key + '@' + k.toFixed(3); let L = _layers[id];
@@ -115,6 +170,7 @@ function layer(key, paint) {
   return L;
 }
 function dropLayer(prefix) { for (const q in _layers) if (q.startsWith(prefix)) delete _layers[q]; }
+function drawLayerRect(c, key, paint, x, y, w, h) { const L = layer(key, paint), k = L.width / W; x = Math.max(0, x); y = Math.max(0, y); w = Math.min(W - x, w); h = Math.min(H - y, h); if (w > 0 && h > 0) c.drawImage(L, x * k, y * k, w * k, h * k, x, y, w, h); }
 function drawLayer(c, key, paint) { c.drawImage(layer(key, paint), 0, 0, W, H); }
 function grain(c, x, y, w, h, n, col, seed = 1) { let s = seed * 9301; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); c.fillStyle = col; for (let i = 0; i < n; i++) { const px = x + r() * w, py = y + r() * h, z = 1 + r() * 2.5; c.fillRect(px, py, z, z); } }
 

@@ -19,6 +19,7 @@ function makeBG() {
   const b = bg.getContext('2d'); b.scale(K, K);
   const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#3b2296'); g.addColorStop(0.55, '#24135f'); g.addColorStop(1, '#140a36');
   b.fillStyle = g; b.fillRect(0, 0, W, H);
+  if (scene(b, 'castles', 120)) { const t = b.createLinearGradient(0, 0, 0, H); t.addColorStop(0, 'rgba(59,34,150,.86)'); t.addColorStop(0.6, 'rgba(36,19,95,.80)'); t.addColorStop(1, 'rgba(20,10,54,.9)'); b.fillStyle = t; b.fillRect(0, 0, W, H); }
   // أشعة ناعمة من فوق
   b.save(); b.translate(W / 2, -60); for (let i = 0; i < 14; i++) { b.rotate(TAU / 14); b.fillStyle = i % 2 ? 'rgba(255,255,255,.025)' : 'rgba(255,255,255,0)'; b.beginPath(); b.moveTo(0, 0); b.lineTo(-90, 900); b.lineTo(90, 900); b.fill(); } b.restore();
   // نقوش صغيرة
@@ -208,7 +209,7 @@ function startParty(list) {
 }
 function startGame() {
   const g = GAMES[party.list[party.i]];
-  flyers.length = 0; parts.length = 0;
+  flyers.length = 0; parts.length = 0; fxs.length = 0;
   party.game = g; party.ps = online();
   for (const p of party.ps) { p.in = { x: 0, y: 0, a: 0 }; p.ai = {}; }
   g.over = false; g.ranking = null; g.init(party.ps);
@@ -276,15 +277,17 @@ function toLobby() {
 }
 
 function update(dt) {
-  T += dt; pt += dt; updParts(dt); updFlyers(dt); trans = Math.max(0, trans - dt);
+  T += dt; pt += dt; updParts(dt); updFlyers(dt); updFx(dt); trans = Math.max(0, trans - dt);
   shakeAmt = Math.max(0, shakeAmt - dt * 40);
   for (const p of players.values()) { p.bounce = Math.max(0, p.bounce - dt * 2); p.poke = Math.max(0, p.poke - dt * 1.5); }
+  if (tvMenu && phase !== 'play') { pt -= dt; return; }
   if (phase === 'intro' && pt > 9) beginCount();
   else if (phase === 'count') {
     const n = Math.floor(pt);
     if (n !== Math.floor(pt - dt) && n < 3) sfx('tick');
     if (pt >= 3) { setPhase('play'); sfx('go'); musicStart(); party.game.start && party.game.start(); }
   } else if (phase === 'play') {
+    if (tvMenu) return;
     if (party.game.bot) for (const p of party.ps) if (p.bot) party.game.bot(p, dt);
     party.game.update(dt);
     if (party.game.over) finishGame();
@@ -302,6 +305,7 @@ const WIPE_PH = ['lobby', 'select', 'intro', 'scores', 'final'];
 let _glow = null;
 function glowSprite() { if (_glow) return _glow; _glow = document.createElement('canvas'); _glow.width = _glow.height = 256; const c = _glow.getContext('2d'); const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return _glow; }
 function ambient() { // إضاءات ناعمة بتتحرك ببطء (رخيصة)
+  if (sprOK) { ctx.globalAlpha = 0.13; for (let i = 0; i < 5; i++) { const x = ((T * (8 + i * 3) + i * 260) % 1260) - 150, y = 70 + ((i * 97) % 300); spr(ctx, 'cloud' + (1 + i), x, y, 170 - i * 14); } }
   const gs = glowSprite(); ctx.globalAlpha = 0.18;
   for (let i = 0; i < 3; i++) { const x = 480 + Math.sin(T * 0.13 + i * 2.1) * 380, y = 270 + Math.cos(T * 0.11 + i * 1.7) * 200, s = 420 + i * 60; ctx.drawImage(gs, x - s / 2, y - s / 2, s, s); }
   ctx.globalAlpha = 1;
@@ -310,7 +314,8 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
   const sx = shakeAmt ? rand(-1, 1) * shakeAmt : 0, sy = shakeAmt ? rand(-1, 1) * shakeAmt : 0;
   ctx.setTransform(K, 0, 0, K, sx * K, sy * K);
-  const g = party && party.game;
+  const g = party && party.game; UIB = [];
+  emoRaw = !!(g && (g.controls === 'choice' || g.controls === 'draw') && ['intro', 'count', 'play', 'result'].includes(phase));
   if (['lobby', 'select', 'scores', 'paused', 'final'].includes(phase)) ambient();
   if (phase === 'lobby') drawLobby();
   else if (phase === 'select') drawSelect();
@@ -320,9 +325,13 @@ function draw() {
   else if (phase === 'result') { g.draw(ctx); dim(0.62); drawResult(g); }
   else if (phase === 'scores' || phase === 'paused') { if (showJoin) { ctx.save(); ctx.translate(190, 40); ctx.scale(0.8, 0.8); drawScores(); ctx.restore(); } else drawScores(); }
   else if (phase === 'final') drawFinal();
-  drawParts(ctx); drawFlyers(ctx);
+  drawParts(ctx); drawFx(ctx); drawFlyers(ctx); emoRaw = false;
   drawBetween();
   if (trans > 0) drawWipe();
+  if (['play', 'count'].includes(phase)) drawPauseBtn();
+  if (tvMenu) drawTvMenu();
+  if (newsOpen) { UIB = []; drawNews(); tvZone('newsX', 0, 0, W, H, () => { newsOpen = false; }); }
+  if (tvFocusId && !UIB.some((b) => b.id === tvFocusId)) tvFocusId = null;
   if (!netOK) { ctx.fillStyle = 'rgba(242,84,91,.95)'; ctx.fillRect(0, H - 34, W, 34); txt(ctx, TR('انقطع الاتصال بالسيرفر… عم نحاول نرجع'), W / 2, H - 17, 17); }
 }
 function drawWipe() { // انتقال بين الشاشات
@@ -350,14 +359,58 @@ function drawBetween() {
     txt(ctx, TR('امسح الرمز وادخل'), 131, 392, 16, '#fff', 'center', null, 600);
     txt(ctx, TR('بتبلّش من صفر نقاط'), 131, 420, 14, 'rgba(255,255,255,.6)', 'center', null, 600);
   }
-  const B = [['pause', hold ? TR('كمّل') : TR('وقفة'), hold ? 'forward' : 'pause', '#2ba5e8'], ['qr', TR('صديق'), 'plus', '#8b5cf6'], ['go', TR('التالي'), 'fastForward', '#6cc644'], ['end', TR('إنهاء'), 'exitLeft', '#f2545b']];
-  B.forEach(([cmd, label, ic, col], i) => {
-    const w = 124, x = W / 2 + 2 * (w + 12) - (i + 1) * (w + 12) + 6, y = 484;
-    gbtn(ctx, x, y, w, 40, col, label, ic, 16);
-    hostBtns.push({ x, y, w, h: 40, cmd });
-  });
+  const B = [['pause', hold ? TR('كمّل') : TR('وقفة'), hold ? 'forward' : 'pause', '#2ba5e8'], ['qr', TR('صديق'), 'plus', '#8b5cf6'], ['go', TR('التالي'), 'fastForward', '#6cc644'], ['end', TR('إنهاء'), 'trophy', '#f59e0b'], ['lobby', TR('من الأول'), 'home', '#f2545b']];
+  const w = 116, gap = 10, x0 = W / 2 + (B.length * (w + gap) - gap) / 2;
+  B.forEach(([cmd, label, ic, col], i) => { const x = x0 - (i + 1) * w - i * gap; tvBtn('b_' + cmd, x, 484, w, 40, col, label, ic, () => betweenCmd(cmd), 15, cmd === 'lobby' || cmd === 'end'); });
 }
 function dim(a) { ctx.fillStyle = `rgba(14,6,40,${a})`; ctx.fillRect(-20, -20, W + 40, H + 40); }
+// ---------- أزرار الشاشة الكبيرة (ماوس + ريموت التلفزيون) ----------
+let UIB = [], tvFocusId = null, tvKeyT = -99, tvMenu = false, tvConfirm = null, tvConfirmT = 0;
+function tvRing(id, x, y, w, h, r) { if (tvFocusId === id && T - tvKeyT < 12) { const k = 1 + Math.sin(T * 8) * 0.5; rrect(ctx, x - 6 - k, y - 6 - k, w + 12 + 2 * k, h + 14 + 2 * k, r + 6); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.stroke(); } }
+function tvZone(id, x, y, w, h, act, r = 16) { UIB.push({ id, x, y, w, h, act }); tvRing(id, x, y, w, h, r); }
+function tvBtn(id, x, y, w, h, color, label, icon, act, size = 16, confirm) {
+  const ask = confirm && tvConfirm === id && T - tvConfirmT < 3;
+  gbtn(ctx, x, y, w, h, ask ? '#f2545b' : color, ask ? TR('متأكد؟ اضغط كمان') : label, ask ? null : icon, ask ? Math.min(size, 14) : size);
+  tvZone(id, x, y, w, h, confirm ? () => { if (ask) { tvConfirm = null; act(); } else { tvConfirm = id; tvConfirmT = T; sfx('tick'); } } : act, h / 2.4);
+}
+function tvPress(b) { if (!b) return; audioInit(); clicked = true; sfx('tap'); b.act(); }
+function tvMove(dx, dy) {
+  if (!UIB.length) return; tvKeyT = T;
+  const cur = UIB.find((b) => b.id === tvFocusId);
+  if (!cur) { tvFocusId = UIB[UIB.length - 1].id; sfx('tick'); return; }
+  const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2; let best = null, bd = 1e9;
+  for (const b of UIB) { if (b === cur) continue; const bx = b.x + b.w / 2 - cx, by = b.y + b.h / 2 - cy, along = bx * dx + by * dy; if (along <= 4) continue; const side = Math.abs(bx * dy - by * dx), d = along + side * 2.2; if (d < bd) { bd = d; best = b; } }
+  if (best) { tvFocusId = best.id; sfx('tick'); }
+}
+function tvBack() {
+  if (newsOpen) { newsOpen = false; return; }
+  if (tvMenu) { closeTvMenu(); return; }
+  if (phase === 'select') { if (sel.m !== 'menu') { sel = Object.assign({}, sel, { m: 'menu' }); sfx('tick'); } else { setPhase('lobby'); lobbyUIAll(); } return; }
+  if (phase === 'play' || phase === 'count' || phase === 'intro') { openTvMenu(); return; }
+}
+function openTvMenu() { if (!party) return; tvMenu = true; tvFocusId = 'm_go'; musicStop(); sfx('tick'); }
+function closeTvMenu() { tvMenu = false; if (phase === 'play') musicStart(); sfx('tick'); }
+function tvStart() { if (!humans().length) { sfx('wrong'); tvWarnT = T; return; } openSelect(); }
+let tvWarnT = -9;
+function tvSel(m, n) {
+  if (m === 'rand') { sel = { m: 'rand', n, picks: [], f: -1, r: (sel.r | 0) + 1 }; randList = buildRandom(n); randAt = T; sfx('whoosh'); }
+  else if (m === 'pick') { sel = { m: 'pick', n: sel.n, picks: sel.picks || [], f: 0, r: sel.r }; sfx('tick'); }
+  else sel = Object.assign({}, sel, { m: 'menu' });
+}
+function tvGo() { const list = sel.m === 'pick' ? (sel.picks.length ? shuffle(sel.picks.slice()) : buildRandom(5)) : randList; if (list.length) { tvFocusId = null; startParty(list.slice()); } }
+function drawTvMenu() {
+  if (!party || !['play', 'count', 'intro'].includes(phase)) { tvMenu = false; return; }
+  dim(0.75); panel(ctx, 300, 70, 360, 400, 28, '#33246f');
+  title(ctx, TR('اللعبة متوقفة مؤقتاً'), 480, 120, 28);
+  const B = [['m_go', TR('كمّل'), 'forward', '#6cc644', () => closeTvMenu()], ['m_skip', TR('تخطّي هاللعبة'), 'fastForward', '#2ba5e8', () => { tvMenu = false; party.game.over = true; party.game.ranking = []; finishGame(); }],
+    ['m_end', TR('إنهاء اللعبة'), 'trophy', '#f59e0b', () => { tvMenu = false; toFinal(); }], ['m_home', TR('رجوع للبداية'), 'home', '#f2545b', () => { tvMenu = false; toLobby(); }]];
+  B.forEach(([id, l, ic, col, act], i) => tvBtn(id, 340, 160 + i * 72, 280, 52, col, l, ic, act, 19, id === 'm_home'));
+}
+function drawPauseBtn() {
+  if (tvMenu) return; const x = 8, y = 8;
+  ctx.globalAlpha = 0.75; rrect(ctx, x, y, 40, 40, 14); ctx.fillStyle = 'rgba(14,6,40,.6)'; ctx.fill(); kicon(ctx, 'pause', x + 20, y + 20, 22); ctx.globalAlpha = 1;
+  tvZone('pauseBtn', x, y, 40, 40, openTvMenu, 14);
+}
 function roundPill() {
   rrect(ctx, W - 124, 12, 112, 34, 17); ctx.fillStyle = 'rgba(14,6,40,.6)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.stroke();
   kicon(ctx, 'gamepad', W - 30, 29, 20);
@@ -394,13 +447,36 @@ function drawFlag(c, l, x, y, w, h) {
   c.restore();
 }
 function drawLangBtn() {
-  const b = LANG_BTN; rrect(ctx, b.x, b.y + 4, b.w, b.h, 20); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+  const b = LANG_BTN; tvZone('lang', b.x, b.y, b.w, b.h, toggleLang, 20); rrect(ctx, b.x, b.y + 4, b.w, b.h, 20); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
   rrect(ctx, b.x, b.y, b.w, b.h, 20); ctx.fillStyle = '#fff'; ctx.fill();
   drawFlag(ctx, LANG, b.x + 12, b.y + 9, 36, 22);
   txt(ctx, LANG === 'ar' ? 'العربية' : 'English', b.x + 92, b.y + b.h / 2, 16, '#2a1a5e', 'center', null);
 }
+// ---------- شو الجديد؟ ----------
+const NEWS_BTN = { x: 656, y: 12, w: 140, h: 40 };
+let newsOpen = false;
+function drawNewsBtn() {
+  const b = NEWS_BTN; tvZone('news', b.x, b.y, b.w, b.h, () => { newsOpen = true; markNews(); sfx('ding'); }, 20); rrect(ctx, b.x, b.y + 4, b.w, b.h, 20); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+  rrect(ctx, b.x, b.y, b.w, b.h, 20); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  txt(ctx, LANG === 'ar' ? '🆕 شو الجديد؟' : "🆕 What's new?", b.x + b.w / 2, b.y + b.h / 2, 15, '#2a1a5e', 'center', null);
+  if (!newsSeen()) { const p = 1 + Math.sin(T * 6) * 0.15; circle(ctx, b.x + b.w - 6, b.y + 4, 9 * p, '#ff4d6d'); txt(ctx, '!', b.x + b.w - 6, b.y + 5, 13, '#fff', 'center', null); }
+}
+function drawNews() {
+  if (phase !== 'lobby') { newsOpen = false; return; }
+  dim(0.7); const x = 150, y = 40, w = 660, h = 460; panel(ctx, x, y, w, h, 26, '#2a1a5e');
+  title(ctx, LANG === 'ar' ? '🆕 شو الجديد؟' : "🆕 What's new?", 480, y + 40, 34);
+  let yy = y + 86; const rtl = LANG === 'ar', tx = rtl ? x + w - 34 : x + 34, al = rtl ? 'right' : 'left';
+  for (const [i, n] of NEWS.entries()) {
+    if (yy > y + h - 70) break;
+    rrect(ctx, rtl ? x + w - 120 : x + 26, yy - 13, 94, 26, 13); ctx.fillStyle = i ? 'rgba(255,255,255,.15)' : '#3ee08f'; ctx.fill();
+    txt(ctx, 'v' + n.v, rtl ? x + w - 73 : x + 73, yy, 15, i ? '#fff' : '#0b3d24', 'center', null); yy += 28;
+    for (const l of n[LANG]) { const lines = wrapLines(ctx, l, w - 80, 15); for (const ln of lines) { if (yy > y + h - 40) break; txt(ctx, ln, tx, yy, 15, i ? '#cdd5ff' : '#fff', al, null, 600); yy += 22; } }
+    yy += 10;
+  }
+  txt(ctx, LANG === 'ar' ? 'اضغط بأي مكان لتسكّر' : 'Click anywhere to close', 480, y + h - 16, 13, '#9fa8da', 'center', null, 600);
+}
 function drawLobby() {
-  drawLangBtn();
+  drawLangBtn(); drawNewsBtn();
   // بطاقة الدخول
   panel(ctx, 30, 40, 300, 460, 28, '#3b2a7a');
   rrect(ctx, 70, 26, 220, 40, 20); ctx.fillStyle = '#ff4d6d'; ctx.fill(); rrect(ctx, 74, 29, 212, 15, 8); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fill();
@@ -439,9 +515,12 @@ function drawLobby() {
   else if (!list.length) msg = TR('بانتظار اللاعبين… امسحوا الرمز 📱');
   else if (!v) msg = TR('لازم يدخل لاعب واحد على الأقل من جواله');
   else msg = v.name + TR(' هو المسؤول، بيبدأ من جواله  •  ') + list.length + TR(' لاعبين');
-  rrect(ctx, 380, 470, 540, 40, 20); ctx.fillStyle = 'rgba(14,6,40,.55)'; ctx.fill();
-  txt(ctx, msg, 650, 490, 18, '#fff', 'center', null);
-  txt(ctx, clicked ? TR('زر + و − بالكيبورد لإضافة بوتات') : TR('اضغط على الشاشة لتشغيل الصوت وملء الشاشة'), 650, 525, 13, 'rgba(255,255,255,.5)', 'center', null, 600);
+  const bots = list.filter((p) => p.bot).length, ok = !!v;
+  tvBtn('l_minus', 380, 466, 120, 44, '#64748b', TR('بوت'), 'minus', () => { if (removeBot()) lobbyUIAll(); }, 16);
+  tvBtn('l_plus', 512, 466, 120, 44, '#8b5cf6', TR('بوت'), 'plus', () => { if (addBot()) lobbyUIAll(); }, 16);
+  tvBtn('l_start', 644, 462, 276, 52, ok ? '#6cc644' : '#5b5680', TR('▶ يلا نلعب!'), null, tvStart, 21);
+  const warn = T - tvWarnT < 2.5;
+  txt(ctx, warn ? TR('لازم يدخل لاعب واحد على الأقل من جواله') : !clicked ? TR('اضغط على الشاشة لتشغيل الصوت وملء الشاشة') : msg, 650, 528, warn ? 15 : 13, warn ? '#ffd23f' : 'rgba(255,255,255,.6)', 'center', null, 600);
 }
 
 const CTRL_ICON = { stick: 'joystick', tap: 'target', lr: 'previous', choice: 'menuGrid', draw: 'larger' };
@@ -461,8 +540,8 @@ function drawIntro(g) {
   const prog = clamp(pt / 9, 0, 1);
   rrect(ctx, 250, 448, 460, 12, 6); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fill();
   rrect(ctx, 250, 448, Math.max(12, 460 * (1 - prog)), 12, 6); ctx.fillStyle = '#ffd23f'; ctx.fill();
-  const v = vip(); if (v) txt(ctx, v.name + TR(' بيقدر يبدأ فوراً من جواله'), W / 2, 482, 15, 'rgba(255,255,255,.6)', 'center', null, 600);
   ctx.restore();
+  if (s > 0.98) tvBtn('i_go', 380, 470, 200, 46, '#6cc644', TR('جاهزين! يلا 🚀'), null, beginCount, 18);
 }
 function drawCount() {
   const n = 3 - Math.floor(pt), f = pt % 1;
@@ -532,9 +611,11 @@ function drawSelect() {
     opts.forEach(([t, col], i) => {
       const w = 112, x = W / 2 + ((opts.length - 1) / 2 - i) * (w + 12) - w / 2, y = 100;
       rrect(ctx, x, y + 7, w, 130, 22); ctx.fillStyle = shade(col, -0.35); ctx.fill(); rrect(ctx, x, y, w, 130, 22); ctx.fillStyle = col; ctx.fill(); rrect(ctx, x + 6, y + 5, w - 12, 40, 16); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill();
+      tvZone('s_m' + i, x, y, w, 130, () => (i === 6 ? tvSel('pick') : tvSel('rand', [5, 10, 15, 20, 30, 999][i])), 22);
       emo(ctx, i === 6 ? '✋' : '🎲', x + w / 2, y + 48, 44);
       txt(ctx, t, x + w / 2, y + 104, t.length > 3 ? 24 : 34, '#fff', 'center', 'rgba(0,0,0,.25)');
     });
+    tvBtn('s_back', 20, 14, 120, 40, '#64748b', TR('رجوع'), 'previous', tvBack, 15);
     txt(ctx, TR('ألعاب عشوائية… أو المسؤول بيختار بإيده'), W / 2, 282, 19, 'rgba(255,255,255,.85)', 'center', null, 600);
     txt(ctx, GAMES.length + TR(' لعبة متوفرة'), W / 2, 312, 15, 'rgba(255,255,255,.5)', 'center', null, 600);
     drawLib(-1, [], 340, 0.55);
@@ -555,17 +636,24 @@ function drawSelect() {
       txt(ctx, GAMES[gi].title, cw / 2, chh - 11, Math.min(13, cw / 9), '#fff', 'center', null);
       ctx.restore();
     });
-    txt(ctx, TR('المسؤول بيضغط «ابدأ» من جواله، أو «خلط جديد» لتشكيلة تانية'), W / 2, 505, 17, 'rgba(255,255,255,.75)', 'center', null, 600);
+    tvBtn('r_back', 250, 484, 140, 44, '#64748b', TR('رجوع'), 'previous', tvBack, 16);
+    tvBtn('r_mix', 402, 484, 170, 44, '#8b5cf6', TR('🔀 خلط جديد'), null, () => tvSel('rand', sel.n), 16);
+    tvBtn('r_go', 584, 480, 170, 52, '#6cc644', TR('ابدأ'), 'forward', tvGo, 20);
     return;
   }
-  drawLib(sel.f, sel.picks, 76, 1);
-  const n = sel.picks.length;
+  drawLib(sel.f, sel.picks, 76, 1, true);
+  const n = sel.picks.length, per = 18, pages = Math.ceil(GAMES.length / per), page = Math.floor(Math.max(0, sel.f) / per);
   rrect(ctx, 40, 476, 880, 54, 27); ctx.fillStyle = 'rgba(14,6,40,.55)'; ctx.fill();
-  if (!n) txt(ctx, TR('ما في ألعاب مختارة لسا… (رح تنخلط عشوائياً)'), W / 2, 503, 17, 'rgba(255,255,255,.55)', 'center', null, 600);
-  const tw = Math.min(46, 860 / Math.max(1, n));
-  sel.picks.forEach((gi, i) => { const x = 900 - i * tw - tw / 2; emo(ctx, GAMES[gi].meta.emoji, x, 503, Math.min(30, tw * 0.72)); });
+  tvBtn('p_go', 48, 481, 130, 44, '#6cc644', TR('ابدأ') + (n ? ' ' + n : ''), 'forward', tvGo, 17);
+  tvBtn('p_prev', 190, 481, 50, 44, '#2ba5e8', '', 'previous', () => { sel.f = Math.max(0, (page - 1) * per); sfx('tick'); }, 16);
+  txt(ctx, (page + 1) + '/' + pages, 268, 503, 16, '#fff', 'center', null);
+  tvBtn('p_next', 296, 481, 50, 44, '#2ba5e8', '', 'forward', () => { sel.f = Math.min(GAMES.length - 1, (page + 1) * per); sfx('tick'); }, 16);
+  tvBtn('p_back', 358, 481, 110, 44, '#64748b', TR('رجوع'), 'previous', tvBack, 15);
+  if (!n) txt(ctx, TR('اختار الألعاب اللي بدك ياها'), 695, 503, 16, 'rgba(255,255,255,.55)', 'center', null, 600);
+  const tw = Math.min(40, 430 / Math.max(1, n));
+  sel.picks.forEach((gi, i) => { const x = 900 - i * tw - tw / 2; emo(ctx, GAMES[gi].meta.emoji, x, 503, Math.min(28, tw * 0.72)); });
 }
-function drawLib(focus, picks, y0, alpha) {
+function drawLib(focus, picks, y0, alpha, zones) {
   const cols = 6, gap = 10, cw = (900 - (cols - 1) * gap) / cols, chh = cw * 0.72, tw = cols * cw + (cols - 1) * gap;
   const per = cols * 3, page = focus >= 0 ? Math.floor(focus / per) : 0;
   ctx.globalAlpha = alpha;
@@ -573,7 +661,8 @@ function drawLib(focus, picks, y0, alpha) {
     const i = page * per + k, col = k % cols, row = (k / cols) | 0;
     if (alpha < 1 && row > 0) return;
     const x = W / 2 + tw / 2 - (col + 1) * cw - col * gap, y = y0 + row * (chh + gap);
-    const f = i === focus, cnt = picks.filter((q) => q === i).length;
+    const f = zones ? tvFocusId === 'g' + i && T - tvKeyT < 12 : i === focus, cnt = picks.filter((q) => q === i).length;
+    if (zones) tvZone('g' + i, x, y, cw, chh, () => { sel.f = i; const j = sel.picks.indexOf(i); if (j >= 0) sel.picks.splice(j, 1); else if (sel.picks.length < 30) { sel.picks.push(i); sfx('coin'); } }, 14);
     const s = f ? 1.07 + Math.sin(T * 6) * 0.02 : 1;
     ctx.save(); ctx.translate(x + cw / 2, y + chh / 2); ctx.scale(s, s); ctx.translate(-cw / 2, -chh / 2);
     rrect(ctx, 0, 5, cw, chh, 14); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
@@ -606,6 +695,7 @@ function drawFinal() {
     namePill(ctx, p.name, x, top - rr * 3.3 - jump - (i === 0 ? 14 : 0), p.color, i === 0 ? 20 : 15);
     txt(ctx, p.score + TR(' نقطة'), x, top + 96, 18, 'rgba(40,20,0,.75)', 'center', null);
   }
+  if (pt > 2) { tvBtn('f_again', 250, 486, 220, 44, '#6cc644', TR('العب كمان'), 'forward', () => { toLobby(); openSelect(); }, 17); tvBtn('f_home', 490, 486, 220, 44, '#2ba5e8', TR('رجوع للبداية'), 'home', toLobby, 17); }
 }
 
 // ---------- الحلقة الرئيسية ----------
@@ -625,14 +715,20 @@ function frame(now) {
 cv.addEventListener('click', (e) => {
   audioInit(); clicked = true;
   const r = cv.getBoundingClientRect(), mx = ((e.clientX - r.left) / r.width) * W, my = ((e.clientY - r.top) / r.height) * H;
-  const b = hostBtns.find((q) => mx >= q.x && mx <= q.x + q.w && my >= q.y && my <= q.y + q.h);
-  if (b) { betweenCmd(b.cmd); return; }
-  if (phase === 'lobby' && mx >= LANG_BTN.x && mx <= LANG_BTN.x + LANG_BTN.w && my >= LANG_BTN.y && my <= LANG_BTN.y + LANG_BTN.h) { toggleLang(); return; }
+  const u = [...UIB].reverse().find((q) => mx >= q.x && mx <= q.x + q.w && my >= q.y && my <= q.y + q.h);
+  if (u) { tvFocusId = u.id; tvPress(u); return; }
   const el = document.documentElement;
   if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
 });
 addEventListener('keydown', (e) => {
   audioInit(); clicked = true;
+  const kc = e.keyCode, k = e.key;
+  if (k === 'ArrowLeft' || kc === 37) { e.preventDefault(); return tvMove(-1, 0); }
+  if (k === 'ArrowRight' || kc === 39) { e.preventDefault(); return tvMove(1, 0); }
+  if (k === 'ArrowUp' || kc === 38) { e.preventDefault(); return tvMove(0, -1); }
+  if (k === 'ArrowDown' || kc === 40) { e.preventDefault(); return tvMove(0, 1); }
+  if ((k === 'Enter' || kc === 13) && tvFocusId) { const b = UIB.find((q) => q.id === tvFocusId); if (b) { e.preventDefault(); tvKeyT = T; return tvPress(b); } }
+  if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || kc === 10009 || kc === 461 || kc === 8) { e.preventDefault(); return tvBack(); }
   if (e.key === 'Enter' && phase === 'lobby' && humans().length) openSelect();
   else if (e.key === 'Enter' && phase === 'select' && sel.m === 'rand' && randList.length) startParty(randList.slice());
   else if ((e.key === '+' || e.key === '=') && phase === 'lobby') { if (addBot()) lobbyUIAll(); }
@@ -640,11 +736,14 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && phase === 'intro') beginCount();
   else if (e.key === 'm' || e.key === 'M') toggleMute();
   else if ((e.key === 'l' || e.key === 'L') && phase === 'lobby') toggleLang();
+  else if ((e.key === 'n' || e.key === 'N') && phase === 'lobby') { newsOpen = !newsOpen; markNews(); }
   else if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && BETWEEN.includes(phase)) betweenCmd('pause');
+  else if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && ['play', 'count', 'intro'].includes(phase)) { tvMenu ? closeTvMenu() : openTvMenu(); }
   else if ((e.key === 'q' || e.key === 'Q') && BETWEEN.includes(phase)) betweenCmd('qr');
   else if (e.key === 'f' || e.key === 'F') { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); }
 });
 if (matchMedia('(pointer:coarse)').matches && innerWidth < 700) document.getElementById('mob').style.display = 'block';
 
 TR_READY = true; setDir(); transDOM();
+onSpr(() => { for (const k in _layers) delete _layers[k]; for (const k in _thumbCache) delete _thumbCache[k]; if (cv.width) makeBG(); }); sprInit();
 resize(); connect(); requestAnimationFrame(frame);

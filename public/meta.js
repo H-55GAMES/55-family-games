@@ -20,7 +20,6 @@ const GAME_META = [
   { id: 'balloons', title: TR('فقّع البالونات'), emoji: '🎈', c1: '#831843', c2: '#f9a8d4', tag: TR('أكشن') },
   { id: 'snake', title: TR('الأفاعي'), emoji: '🐍', c1: '#052e16', c2: '#84cc16', tag: TR('نجاة') },
   { id: 'monster', title: TR('اهرب من الوحش'), emoji: '👹', c1: '#3b0764', c2: '#ef4444', tag: TR('نجاة') },
-  { id: 'fishing', title: TR('صيد السمك'), emoji: '🎣', c1: '#0e7490', c2: '#67e8f9', tag: TR('هادية') },
   { id: 'skate', title: TR('سباق الجليد'), emoji: '⛸️', c1: '#1e40af', c2: '#e0f2fe', tag: TR('سباق') },
   { id: 'basket', title: TR('لمّ الفواكه'), emoji: '🧺', c1: '#166534', c2: '#fbbf24', tag: TR('أكشن') },
   { id: 'stop10', title: TR('وقّف على 10'), emoji: '⏱️', c1: '#1f2937', c2: '#f59e0b', tag: TR('توقيت') },
@@ -42,6 +41,15 @@ const GAME_META = [
   { id: 'balance', title: TR('الخشبة المتوازنة'), emoji: '🪵', c1: '#7c2d12', c2: '#fb923c', tag: TR('توازن') },
   { id: 'stack', title: TR('برج المكعبات'), emoji: '🧱', c1: '#1e3a8a', c2: '#60a5fa', tag: TR('دقّة') },
   { id: 'bombs', title: TR('حرب القنابل'), emoji: '🧨', c1: '#14532d', c2: '#f97316', tag: TR('أكشن') },
+  { id: 'noodle', title: TR('النودلز اللزقة'), emoji: '🍜', c1: '#9a3412', c2: '#fcd34d', tag: TR('فرق') },
+  { id: 'soap', title: TR('الأرض الصابون'), emoji: '🧼', c1: '#0e7490', c2: '#a5f3fc', tag: TR('أكشن') },
+  { id: 'pump', title: TR('البالون المنفوخ'), emoji: '🎈', c1: '#1d4ed8', c2: '#f472b6', tag: TR('توقيت') },
+  { id: 'chicken', title: TR('الدجاجة المجنونة'), emoji: '🐔', c1: '#3f6212', c2: '#facc15', tag: TR('سرعة') },
+  { id: 'chef', title: TR('الطباخ المستعجل'), emoji: '👨‍🍳', c1: '#78350f', c2: '#fb923c', tag: TR('سرعة') },
+  { id: 'faces', title: TR('قلّد الوجه'), emoji: '🤪', c1: '#be185d', c2: '#fde047', tag: TR('ضحك') },
+  { id: 'dino', title: TR('الديناصور الدايخ'), emoji: '🦖', c1: '#c2410c', c2: '#86efac', tag: TR('سباق') },
+  { id: 'bowling', title: TR('البولينغ البشري'), emoji: '🎳', c1: '#312e81', c2: '#f59e0b', tag: TR('أكشن') },
+  { id: 'frogs', title: TR('الضفادع'), emoji: '🐸', c1: '#155e75', c2: '#4ade80', tag: TR('نجاة') },
 ];
 
 const _thumbCache = {};

@@ -32,8 +32,8 @@ function spawnRing(ps, cx, cy, rx, ry, r = 22) { return ps.map((p, i) => { const
 function stepBodies(g, dt, o) {
   for (const b of g.bs) {
     if (!b.alive) { b.fall += dt; continue; }
-    b.cd -= dt; b.dash -= dt; b.stun -= dt;
-    if (o.dash) tryDash(b, o.dash); b.m = b.dash > 0 ? 3 : 1;
+    b.cd -= dt; b.dash -= dt; b.stun -= dt; b.sq = Math.max(0, (b.sq || 0) - dt * 2.5);
+    if (o.dash) tryDash(b, o.dash); b.m = (b.dash > 0 ? 3 : 1) * (b.mass || 1);
     moveBody(b, dt, o.acc || 900, o.fr || 0.06);
     if (o.A) { const h = rectWalls(b, o.A, o.wallK || 0.6); if (h && o.onWall) o.onWall(b, h); }
     if (o.obs) obsCollide(b, o.obs);
@@ -41,7 +41,7 @@ function stepBodies(g, dt, o) {
   const al = g.bs.filter((b) => b.alive);
   for (let i = 0; i < al.length; i++) for (let j = i + 1; j < al.length; j++) {
     const h = collide(al[i], al[j]);
-    if (h > 150) { sfx('hit'); shake(Math.min(8, h / 70)); burst((al[i].x + al[j].x) / 2, (al[i].y + al[j].y) / 2, '#fff', 5, 160, 0.3, 4); if (o.onHit) o.onHit(al[i], al[j], h); }
+    if (h > 150) { al[i].sq = al[j].sq = Math.min(0.32, h / 900); sparkle((al[i].x + al[j].x) / 2, (al[i].y + al[j].y) / 2 - 10, 36 + Math.min(40, h / 12)); sfx('hit'); shake(Math.min(8, h / 70)); burst((al[i].x + al[j].x) / 2, (al[i].y + al[j].y) / 2, '#fff', 5, 160, 0.3, 4); if (o.onHit) o.onHit(al[i], al[j], h); }
     else if (h > 0 && o.onTouch) o.onTouch(al[i], al[j]);
   }
 }
@@ -50,7 +50,8 @@ function drawBodies(c, bs, deco) {
     if (!b.alive) { const s = Math.max(0, 1 - b.fall * 1.4); if (s > 0) blob(c, b.x, b.y + b.fall * 40, b.r * s, b.p.color, { dead: true, alpha: s, noShadow: true }); continue; }
     if (deco && deco.under) deco.under(b);
     if (b.dash > 0) { c.globalAlpha = 0.35; circle(c, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.r * 0.9, b.p.color); c.globalAlpha = 1; }
-    blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name, bot: b.p.bot, dead: b.stun > 0.3, walk: Math.hypot(b.vx, b.vy) / 200 });
+    const sp = Math.hypot(b.vx, b.vy); if (sp > 190 && Math.random() < 0.12) puff(b.x - b.vx * 0.04, b.y + b.r * 0.85, b.r * 0.9, 0.45);
+    blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name, bot: b.p.bot, dead: b.stun > 0.3, walk: sp / 200, sy: 1 - (b.sq || 0) * 0.9 });
     if (deco && deco.over) deco.over(b);
   }
 }
@@ -59,7 +60,7 @@ function arena(c, A, fill, edge) { rrect(c, A.x, A.y, A.w, A.h, 22); c.fillStyle
 function hudTime(c, left, x = 480, y = 31) { panel(c, x - 46, 8, 92, 46, 23, left <= 5 ? 'rgba(255,77,109,.9)' : 'rgba(0,0,0,.45)'); txt(c, Math.max(0, Math.ceil(left)), x, y, 26, '#fff', 'center', null); }
 function scoreChips(c, list, val, y = 31) {
   const top = [...list].sort((a, b) => val(b) - val(a)).slice(0, 4);
-  top.forEach((p, i) => { const x = 905 - i * 86; blob(c, x - 22, y, 11, p.color, { noShadow: true }); txt(c, Math.round(val(p)), x + 6, y, 19, '#ffd23f', 'center'); });
+  top.forEach((p, i) => { const x = 815 - i * 86; blob(c, x - 22, y, 11, p.color, { noShadow: true }); txt(c, Math.round(val(p)), x + 6, y, 19, '#ffd23f', 'center'); });
 }
 function bodyOf(g, p) { return g.bs.find((b) => b.p === p); }
 function elimRank(g) { return rankBy(g.bs.map((b) => b.p), (p) => { const b = bodyOf(g, p); return b.alive ? 1e6 + (b.bonus || 0) : b.elim || 0; }); }
@@ -112,9 +113,9 @@ function makeBallGame(o) {
     draw(c) {
       const A = this.A, mid = A.y + A.h / 2;
       drawLayer(c, 'field-' + o.id, (b) => {
-        b.fillStyle = '#14532d'; b.fillRect(0, 0, W, H); for (let i = 0; i < 24; i++) { b.fillStyle = 'rgba(0,0,0,.12)'; b.beginPath(); b.arc((i * 97) % W, i % 2 ? 20 : 525, 40, 0, TAU); b.fill(); }
+        b.fillStyle = '#14532d'; b.fillRect(0, 0, W, H); if (scene(b, 'forest', 260, 'rgba(10,40,20,.35)')) {} for (let i = 0; i < 24; i++) { b.fillStyle = 'rgba(0,0,0,.12)'; b.beginPath(); b.arc((i * 97) % W, i % 2 ? 20 : 525, 40, 0, TAU); b.fill(); }
         rrect(b, A.x - 12, A.y - 12, A.w + 24, A.h + 24, 26); b.fillStyle = '#e5e7eb'; b.fill();
-        rrect(b, A.x, A.y, A.w, A.h, 18); b.fillStyle = o.field; b.fill();
+        rrect(b, A.x, A.y, A.w, A.h, 18); b.fillStyle = o.field; b.fill(); texFill(b, 't_grass', A.x, A.y, A.w, A.h, 18, 56, 0.12);
         if (o.stripes) for (let i = 0; i < 12; i++) if (i % 2) { b.fillStyle = 'rgba(255,255,255,.06)'; b.fillRect(A.x + (i * A.w) / 12, A.y, A.w / 12, A.h); }
         grain(b, A.x, A.y, A.w, A.h, 500, 'rgba(0,0,0,.06)', 3);
         b.strokeStyle = o.lines; b.lineWidth = 3; rrect(b, A.x + 6, A.y + 6, A.w - 12, A.h - 12, 14); b.stroke();
@@ -204,9 +205,9 @@ const Golf = {
   },
   draw(c) {
     const A = this.A, H = this.H;
-    rrect(c, A.x - 10, A.y - 10, A.w + 20, A.h + 20, 22); c.fillStyle = '#7c4a1e'; c.fill(); rrect(c, A.x, A.y, A.w, A.h, 16); c.fillStyle = '#3fa34d'; c.fill();
-    for (let i = 1; i < 11; i += 2) { c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(A.x + i * 80, A.y, 80, A.h); }
-    for (const r of H.sand) { rrect(c, r[0], r[1], r[2], r[3], 30); c.fillStyle = '#f3d98b'; c.fill(); }
+    drawLayer(c, 'golf-' + this.hi, (b) => { b.fillStyle = '#14532d'; b.fillRect(0, 0, W, H); scene(b, 'grass', 260, 'rgba(0,30,10,.25)'); rrect(b, A.x - 10, A.y - 10, A.w + 20, A.h + 20, 22); b.fillStyle = '#7c4a1e'; b.fill(); texFill(b, 't_wood', A.x - 10, A.y - 10, A.w + 20, A.h + 20, 22, 90, 0.1); rrect(b, A.x, A.y, A.w, A.h, 16); b.fillStyle = '#3fa34d'; b.fill(); texFill(b, 't_grass', A.x, A.y, A.w, A.h, 16, 52, -0.05);
+      for (let i = 1; i < 11; i += 2) { b.fillStyle = 'rgba(255,255,255,.07)'; b.fillRect(A.x + i * 80, A.y, 80, A.h); } edgeShade(b, A.x, A.y, A.w, A.h, 16, 0.3);
+      for (const r of H.sand) { rrect(b, r[0], r[1], r[2], r[3], 30); b.fillStyle = '#f3d98b'; b.fill(); texFill(b, 'g_sand', r[0], r[1], r[2], r[3], 30, 40); } });
     for (const r of H.water) { rrect(c, r[0], r[1], r[2], r[3], 24); c.fillStyle = '#38bdf8'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 2; for (let k = 0; k < 3; k++) { const yy = r[1] + (r[3] * (k + 1)) / 4; c.beginPath(); for (let x = r[0] + 12; x < r[0] + r[2] - 12; x += 10) c.lineTo(x, yy + Math.sin(x * 0.1 + this.t * 3) * 3); c.stroke(); } }
     for (const o of this.obs) {
       if (o.t === 'r') { rrect(c, o.x, o.y + 5, o.w, o.h, 6); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill(); rrect(c, o.x, o.y, o.w, o.h, 6); c.fillStyle = '#8b5a2b'; c.fill(); c.fillStyle = '#a16b3a'; c.fillRect(o.x + 3, o.y + 3, o.w - 6, Math.min(8, o.h - 6)); }
@@ -260,7 +261,7 @@ const Bumper = {
     const A = this.A, A0 = this.A0;
     c.fillStyle = '#120a24'; c.fillRect(A0.x - 10, A0.y - 10, A0.w + 20, A0.h + 20);
     for (let x = A0.x - 10; x < A0.x + A0.w + 10; x += 40) { c.fillStyle = 'rgba(250,204,21,.12)'; c.beginPath(); c.moveTo(x, A0.y - 10); c.lineTo(x + 20, A0.y - 10); c.lineTo(x - 10, A0.y + A0.h + 10); c.lineTo(x - 30, A0.y + A0.h + 10); c.fill(); }
-    rrect(c, A.x, A.y, A.w, A.h, 18); c.fillStyle = '#2a2148'; c.fill();
+    rrect(c, A.x, A.y, A.w, A.h, 18); c.fillStyle = '#2a2148'; c.fill(); if (sprOK) { c.save(); rrect(c, A.x, A.y, A.w, A.h, 18); c.clip(); drawLayerRect(c, 'bump-floor', (b) => texFill(b, 't_stone', 0, 0, W, H, 0, 56, 0.45), A.x, A.y, A.w, A.h); c.restore(); }
     c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 1; for (let x = A.x + 40; x < A.x + A.w; x += 40) { c.beginPath(); c.moveTo(x, A.y); c.lineTo(x, A.y + A.h); c.stroke(); } for (let y = A.y + 40; y < A.y + A.h; y += 40) { c.beginPath(); c.moveTo(A.x, y); c.lineTo(A.x + A.w, y); c.stroke(); }
     c.lineWidth = 6; c.strokeStyle = ((this.t * 8) | 0) % 2 ? '#60a5fa' : '#facc15'; rrect(c, A.x, A.y, A.w, A.h, 18); c.stroke();
     for (let k = 0; k < 6; k++) { const px = A.x + Math.random() * A.w, py = Math.random() < 0.5 ? A.y : A.y + A.h; c.strokeStyle = 'rgba(191,219,254,.8)'; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py); c.lineTo(px + rand(-8, 8), py + rand(-10, 10)); c.lineTo(px + rand(-12, 12), py + rand(-18, 18)); c.stroke(); }
@@ -308,9 +309,9 @@ const Koth = {
   },
   draw(c) {
     drawLayer(c, 'koth', (b) => {
-      b.fillStyle = '#1e3a8a'; b.fillRect(0, 0, W, H); b.fillStyle = '#38bdf8'; for (let i = 0; i < 6; i++) { b.globalAlpha = 0.25; b.fillRect(0, 20 + i * 90, W, 3); } b.globalAlpha = 1;
+      b.fillStyle = '#1e3a8a'; b.fillRect(0, 0, W, H); texFill(b, 't_water', 0, 0, W, H, 0, 64, 0.35); b.fillStyle = '#38bdf8'; for (let i = 0; i < 6; i++) { b.globalAlpha = 0.25; b.fillRect(0, 20 + i * 90, W, 3); } b.globalAlpha = 1;
       rrect(b, this.A.x - 6, this.A.y + 4, this.A.w + 12, this.A.h + 12, 40); b.fillStyle = '#c2a36b'; b.fill();
-      rrect(b, this.A.x, this.A.y, this.A.w, this.A.h, 34); b.fillStyle = '#3f8a3a'; b.fill();
+      rrect(b, this.A.x, this.A.y, this.A.w, this.A.h, 34); b.fillStyle = '#3f8a3a'; b.fill(); texFill(b, 't_grass', this.A.x, this.A.y, this.A.w, this.A.h, 34, 54, 0.12); edgeShade(b, this.A.x, this.A.y, this.A.w, this.A.h, 34, 0.3);
       for (const [hx, hy] of this.hills) { for (let k = 3; k >= 1; k--) { b.fillStyle = shade('#4a9a43', k * 0.08); b.beginPath(); b.ellipse(hx, hy + k * 6, 40 + k * 26, 26 + k * 16, 0, 0, TAU); b.fill(); } }
       grain(b, this.A.x, this.A.y, this.A.w, this.A.h, 400, 'rgba(20,60,20,.3)', 5);
       for (let i = 0; i < 40; i++) { const x = 60 + ((i * 197) % 840), y = 90 + ((i * 131) % 410); b.fillStyle = 'rgba(20,70,25,.55)'; b.fillRect(x, y, 3, 8); b.fillRect(x + 4, y + 2, 3, 6); if (i % 7 === 0) emo(b, pick(['🌼', '🌷', '🍄']), x + 20, y, 14); }
@@ -354,7 +355,7 @@ const Potato = {
     if (this.holder) {
       this.pass -= dt; this.fuse -= dt; this.fldT -= dt;
       if (this.fldT <= 0) { this.fldT = 0.3; const [hx, hy] = this.tileOf(this.holder); this.fld = this.field(hx, hy); }
-      if (this.fuse <= 0) { const h = this.holder; this.holder = null; sfx('boom'); shake(12); burst(h.x, h.y, ['#ff8c42', '#ffd23f', '#fff'], 34, 380, 0.8, 7); knock(this, h, TR('انفجرت فيك! 💥')); this.wait = 1.6; }
+      if (this.fuse <= 0) { const h = this.holder; this.holder = null; sfx('boom'); boomFx(h.x, h.y, 150); shake(12); burst(h.x, h.y, ['#ff8c42', '#ffd23f', '#fff'], 34, 380, 0.8, 7); knock(this, h, TR('انفجرت فيك! 💥')); this.wait = 1.6; }
       else { const step = this.fuse < 2 ? 0.12 : this.fuse < 5 ? 0.35 : 0.8; this.tk = (this.tk || 0) - dt; if (this.tk <= 0) { this.tk = step; tone(this.fuse < 2 ? 900 : 600, 0.04, 'square', 0.12); } }
     }
     const left = this.bs.filter((b) => b.alive).length;
@@ -381,10 +382,11 @@ const Potato = {
     drawLayer(c, 'potato', (b) => {
       const A = this.A; rrect(b, A.x - 12, A.y - 12, A.w + 24, A.h + 24, 18); b.fillStyle = '#2a1407'; b.fill();
       for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) { b.fillStyle = (x + y) % 2 ? '#e7c9a0' : '#d9b88a'; b.fillRect(this.ox + x * this.TS, this.oy + y * this.TS, this.TS, this.TS); }
+      if (texFill(b, 'g_sand', this.ox, this.oy, this.C * this.TS, this.R * this.TS, 0, this.TS)) for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) if ((x + y) % 2) { b.fillStyle = 'rgba(120,70,20,.08)'; b.fillRect(this.ox + x * this.TS, this.oy + y * this.TS, this.TS, this.TS); }
       grain(b, A.x, A.y, A.w, A.h, 500, 'rgba(120,80,40,.15)', 11);
       for (const o of this.obs) {
         rrect(b, o.x + 3, o.y + 8, o.w, o.h, 8); b.fillStyle = 'rgba(0,0,0,.35)'; b.fill();
-        rrect(b, o.x, o.y, o.w, o.h, 8); b.fillStyle = '#b45309'; b.fill();
+        rrect(b, o.x, o.y, o.w, o.h, 8); b.fillStyle = '#b45309'; b.fill(); if (texFill(b, 't_brickb', o.x, o.y, o.w, o.h, 8, 40)) { edgeShade(b, o.x, o.y, o.w, o.h, 8, 0.35); continue; }
         b.strokeStyle = 'rgba(60,25,5,.45)'; b.lineWidth = 2; b.beginPath(); b.moveTo(o.x, o.y + o.h / 2); b.lineTo(o.x + o.w, o.y + o.h / 2); b.moveTo(o.x + o.w / 2, o.y); b.lineTo(o.x + o.w / 2, o.y + o.h / 2); b.moveTo(o.x + o.w / 4, o.y + o.h / 2); b.lineTo(o.x + o.w / 4, o.y + o.h); b.moveTo(o.x + (3 * o.w) / 4, o.y + o.h / 2); b.lineTo(o.x + (3 * o.w) / 4, o.y + o.h); b.stroke();
         rrect(b, o.x + 4, o.y + 3, o.w - 8, 7, 4); b.fillStyle = 'rgba(255,255,255,.25)'; b.fill();
       }
@@ -485,6 +487,7 @@ const Balloons = {
   },
   draw(c) {
     const sky = c.createLinearGradient(0, 66, 0, 522); sky.addColorStop(0, '#60a5fa'); sky.addColorStop(1, '#fbcfe8'); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.fillStyle = sky; c.fill();
+    if (sprOK) { c.save(); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.clip(); drawLayerRect(c, 'balloons-bg', (b) => scene(b, 'grass', 120), this.A.x, this.A.y, this.A.w, this.A.h); c.restore(); }
     for (let i = 0; i < 5; i++) { const x = ((i * 230 + this.t * (12 + i * 4)) % 1100) - 80, y = 110 + i * 85; c.fillStyle = 'rgba(255,255,255,.75)'; circle(c, x, y, 26, 'rgba(255,255,255,.8)'); circle(c, x + 26, y - 10, 30, 'rgba(255,255,255,.8)'); circle(c, x + 56, y, 24, 'rgba(255,255,255,.8)'); }
     for (const o of this.bl) {
       c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(o.x, o.y + o.r); c.quadraticCurveTo(o.x + 6, o.y + o.r + 14, o.x, o.y + o.r + 28); c.stroke();
@@ -520,7 +523,7 @@ const Snake = {
     for (const s of this.sn) {
       if (!s.alive) continue; let dead = s.x < A.x || s.x > A.x + A.w || s.y < A.y || s.y > A.y + A.h;
       for (const o of this.sn) { if (dead) break; const n = o.tr.length / 2 - (o === s ? 12 : 0); for (let i = 0; i < n; i += 2) if (Math.abs(o.tr[i * 2] - s.x) < 9 && Math.abs(o.tr[i * 2 + 1] - s.y) < 9) { dead = true; break; } }
-      if (dead) { s.alive = false; s.elim = this.t; sfx('boom'); shake(6); flyAway(s.x, s.y, 14, s.p.color); burst(s.x, s.y, s.p.color, 22, 260, 0.7, 6); knockedOut(s.p, TR('خبطت! 🐍')); }
+      if (dead) { s.alive = false; s.elim = this.t; sfx('boom'); boomFx(s.x, s.y, 70); shake(6); flyAway(s.x, s.y, 14, s.p.color); burst(s.x, s.y, s.p.color, 22, 260, 0.7, 6); knockedOut(s.p, TR('خبطت! 🐍')); }
     }
     const left = this.sn.filter((s) => s.alive).length;
     if ((this.n > 1 ? left <= 1 : left === 0 || this.t > 45) || this.t > 90) if (endSoon(this)) { this.over = true; this.ranking = rankBy(this.ps, (p) => { const s = this.sn.find((q) => q.p === p); return (s.alive ? 1e6 : s.elim * 100) + s.len; }); }
@@ -542,6 +545,7 @@ const Snake = {
   },
   draw(c) {
     arena(c, this.A, '#0b2a17', 'rgba(132,204,22,.4)');
+    if (sprOK) { c.save(); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.clip(); drawLayerRect(c, 'snake-bg', (b) => { texFill(b, 't_grass', 0, 0, W, H, 0, 50, 0.45); for (let i = 0; i < 18; i++) spr(b, pick(['p_grass', 'p_bush', 'p_plantPurple']), 60 + ((i * 211) % 840), 90 + ((i * 137) % 420), 28); }, this.A.x, this.A.y, this.A.w, this.A.h); c.restore(); }
     for (const a of this.apples) emo(c, '🍎', a.x, a.y, 24);
     for (const s of this.sn) {
       const tr = s.tr; c.globalAlpha = s.alive ? 1 : 0.35;
@@ -590,7 +594,7 @@ const Monster = {
   draw(c) {
     drawLayer(c, 'monster', (b) => {
       const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#1e1b4b'); b.fillStyle = g; b.fillRect(0, 0, W, H);
-      rrect(b, this.A.x, this.A.y, this.A.w, this.A.h, 22); b.fillStyle = '#243b24'; b.fill(); grain(b, this.A.x, this.A.y, this.A.w, this.A.h, 600, 'rgba(120,160,90,.18)', 9);
+      rrect(b, this.A.x, this.A.y, this.A.w, this.A.h, 22); b.fillStyle = '#243b24'; b.fill(); texFill(b, 't_grass', this.A.x, this.A.y, this.A.w, this.A.h, 22, 50, 0.62); grain(b, this.A.x, this.A.y, this.A.w, this.A.h, 600, 'rgba(120,160,90,.18)', 9);
       const mg = b.createRadialGradient(850, 112, 10, 850, 112, 120); mg.addColorStop(0, 'rgba(254,249,195,.35)'); mg.addColorStop(1, 'rgba(254,249,195,0)'); b.fillStyle = mg; b.fillRect(700, 0, 260, 260);
       circle(b, 850, 112, 40, '#fef9c3'); circle(b, 866, 102, 36, '#243b24');
       for (let i = 0; i < 6; i++) { const x = 70 + i * 170, y = 85; b.strokeStyle = '#3f2a1d'; b.lineWidth = 6; b.beginPath(); b.moveTo(x, y + 40); b.lineTo(x, y); b.lineTo(x - 14, y - 16); b.moveTo(x, y + 10); b.lineTo(x + 16, y - 6); b.stroke(); }
@@ -638,7 +642,7 @@ const Fishing = {
     if (best) { steer(p, best.x + best.dir * 30, best.y, b.x, b.y, 0.1); if (Math.hypot(best.x - b.x, best.y - b.y) < 30 && b.cd <= 0 && Math.random() < 0.3) p.in.a = 1; }
   },
   draw(c) {
-    c.fillStyle = '#0e7490'; c.fillRect(0, 110, W, H - 110);
+    drawLayer(c, 'fish-bg', (b) => { b.fillStyle = '#0e7490'; b.fillRect(0, 0, W, H); scene(b, 'grass', 80); const g = b.createLinearGradient(0, 108, 0, H); g.addColorStop(0, 'rgba(14,116,144,.92)'); g.addColorStop(1, 'rgba(8,47,73,.97)'); b.fillStyle = g; b.fillRect(0, 108, W, H - 108); for (let i = 0; i < 16; i++) sprB(b, ['f_seaweed_green_a', 'f_seaweed_pink_a', 'f_seaweed_green_b', 'f_seaweed_orange_a'][i % 4], 30 + i * 62, H + 4, 50 + ((i * 37) % 40)); for (let i = 0; i < 6; i++) sprB(b, i % 2 ? 'f_rock_a' : 'f_rock_b', 80 + i * 170, H + 2, 34); });
     c.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 6; i++) { c.beginPath(); for (let x = 0; x <= W; x += 20) c.lineTo(x, 140 + i * 70 + Math.sin(x * 0.03 + this.t * 2 + i) * 6); c.lineTo(W, 150 + i * 70); c.lineTo(0, 150 + i * 70); c.fill(); }
     c.fillStyle = '#7dd3fc'; c.fillRect(0, 104, W, 8);
     for (const o of this.fish) { c.save(); c.translate(o.x, o.y); if (o.dir > 0) c.scale(-1, 1); emo(c, o.f.e, 0, 0, o.f.v >= 5 ? 48 : 32); c.restore(); }
@@ -673,6 +677,7 @@ const Skate = {
   },
   bot(p) { const b = bodyOf(this, p); if (!b || b.done) return; const cp = this.cps[b.cp % this.N], nx = this.cps[(b.cp + 1) % this.N]; const tx = cp.x + (nx.x - cp.x) * 0.15, ty = cp.y + (nx.y - cp.y) * 0.15; const sp = Math.hypot(b.vx, b.vy), d = Math.hypot(tx - b.x, ty - b.y); steer(p, tx - b.vx * 0.35, ty - b.vy * 0.35, b.x, b.y, 0.08); if (sp > 280 && d < 140) { p.in.x *= 0.3; p.in.y *= 0.3; } p.in.a = d > 220 && b.cd <= 0 && Math.random() < 0.02 ? 1 : 0; },
   draw(c) {
+    drawLayer(c, 'skate-bg', (b) => { b.fillStyle = '#bae6fd'; b.fillRect(0, 0, W, H); texFill(b, 't_snow', 0, 0, W, H, 0, 56, -0.45); for (const [x, y] of [[60, 120], [900, 110], [80, 470], [890, 480], [480, 40]]) sprB(b, 'treePineSnow', x, y + 40, 80); });
     c.fillStyle = '#e0f2fe'; c.beginPath(); c.ellipse(480, 300, 430, 230, 0, 0, TAU); c.fill();
     c.fillStyle = '#7dd3fc'; c.beginPath(); c.ellipse(480, 300, 250, 85, 0, 0, TAU); c.fill();
     c.strokeStyle = 'rgba(14,116,144,.25)'; c.lineWidth = 2; c.setLineDash([10, 12]); c.beginPath(); c.ellipse(480, 300, 340, 170, 0, 0, TAU); c.stroke(); c.setLineDash([]);
@@ -711,8 +716,7 @@ const Basket = {
     p.in.x = Math.abs(tx - b.x) < 12 ? 0 : tx > b.x ? 1 : -1;
   },
   draw(c) {
-    c.fillStyle = '#14532d'; c.fillRect(0, 0, W, 64); for (let i = 0; i < 14; i++) circle(c, i * 75 + 20, 50, 46, i % 2 ? '#166534' : '#15803d');
-    c.fillStyle = '#3f6212'; c.fillRect(0, this.G + 10, W, H); c.fillStyle = '#65a30d'; c.fillRect(0, this.G + 10, W, 6);
+    const G = this.G; drawLayer(c, 'basket-bg', (b) => { b.fillStyle = '#7dd3fc'; b.fillRect(0, 0, W, H); scene(b, 'forest', 220); for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, G + 34, 48, 48); texFill(b, 't_dirt', 0, G + 56, W, H, 0, 48); for (let i = 0; i < 14; i++) circle(b, i * 75 + 20, 30, 46, i % 2 ? '#166534' : '#15803d'); for (let i = 0; i < 14; i++) circle(b, i * 75 + 50, 10, 40, '#15803d'); });
     for (const o of this.it) { if (o.type === 2) { circle(c, o.x, o.y, 15, '#57534e'); circle(c, o.x - 4, o.y - 5, 5, '#78716c'); } else emo(c, o.type === 1 ? '⭐' : o.e, o.x, o.y, o.type === 1 ? 34 : 30); }
     for (const b of this.bs) {
       blob(c, b.x, this.G - 30, 17, b.p.color, { noShadow: true, lx: clamp(b.vx / 460, -1, 1), walk: Math.abs(b.vx) / 300, dead: b.stun > 0, bot: b.p.bot });

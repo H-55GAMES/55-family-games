@@ -110,6 +110,7 @@ const Hurdles = {
   bot(p) { const r = this.rs.find((q) => q.p === p); if (!r || r.done || r.z > 0) return; const next = this.hs.find((h) => h > r.d); if (next == null) return; const ai = p.ai; if (ai.h !== next) { ai.h = next; ai.at = Math.random() < 0.12 ? rand(5, 25) : rand(30, 110); } if (next - r.d < ai.at) this.input(p, { tap: 1 }); },
   draw(c) {
     const { lh, y0 } = this;
+    drawLayer(c, 'hurdles-bg' + this.rs.length, (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); scene(b, 'fall', 160, 'rgba(30,10,60,.35)'); for (let i = 0; i < this.rs.length; i++) { const y = y0 + i * lh; texFill(b, 't_dirt', 30, y + lh - 14, 900, 14, 0, 28); b.fillStyle = 'rgba(255,255,255,.08)'; b.fillRect(30, y + lh - 15, 900, 2); } });
     this.rs.forEach((r, i) => {
       const y = y0 + i * lh, gy = y + lh - 10, px = 170;
       c.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.09)'; c.fillRect(30, y, 900, lh);
@@ -167,8 +168,8 @@ const Tug = {
   bot(p) { const ai = p.ai; if (!ai.rate) ai.rate = rand(4.8, 6.8); ai.acc = (ai.acc || 0) + (1 / 60) * ai.rate; while (ai.acc >= 1) { ai.acc -= 1; this.input(p, { tap: 1 }); } },
   draw(c) {
     const mx = 480 + clamp(this.pos, -1, 1) * 300;
-    c.fillStyle = 'rgba(255,77,109,.15)'; c.fillRect(0, 60, 180, 470); c.fillStyle = 'rgba(77,171,255,.15)'; c.fillRect(780, 60, 180, 470);
-    c.fillStyle = '#a16207'; c.fillRect(0, 380, W, 160); c.fillStyle = '#ca8a04'; c.fillRect(0, 380, W, 6);
+    drawLayer(c, 'tug-bg', (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); scene(b, 'grass', 170); for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, 404, 48, 48); texFill(b, 't_dirt', 0, 426, W, H, 0, 48); });
+    c.fillStyle = 'rgba(255,77,109,.15)'; c.fillRect(0, 60, 180, 320); c.fillStyle = 'rgba(77,171,255,.15)'; c.fillRect(780, 60, 180, 320);
     c.strokeStyle = '#fff'; c.setLineDash([10, 8]); c.lineWidth = 3; c.beginPath(); c.moveTo(480, 120); c.lineTo(480, 380); c.stroke(); c.setLineDash([]);
     c.strokeStyle = '#d6a76a'; c.lineWidth = 10; c.beginPath(); c.moveTo(40, 300); c.lineTo(920, 300); c.stroke(); c.strokeStyle = '#8b5a2b'; c.lineWidth = 2; for (let x = 40; x < 920; x += 16) { c.beginPath(); c.moveTo(x, 296); c.lineTo(x + 8, 304); c.stroke(); }
     c.fillStyle = '#ef4444'; c.fillRect(mx - 6, 270, 12, 60);
@@ -519,6 +520,7 @@ const Chairs = {
   },
   draw(c) {
     arena(c, this.A, '#2e1065', this.ph === 'music' ? 'rgba(251,146,60,.5)' : 'rgba(239,68,68,.8)');
+    if (sprOK) { c.save(); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.clip(); drawLayerRect(c, 'chairs-floor', (b) => texFill(b, 't_wood', 0, 0, W, H, 0, 110, 0.2), this.A.x, this.A.y, this.A.w, this.A.h); c.restore(); }
     for (const ch of this.chairs) { const [x, y] = this.cpos(ch); rrect(c, x - 18, y - 30, 36, 18, 6); c.fillStyle = '#92400e'; c.fill(); rrect(c, x - 20, y - 10, 40, 14, 6); c.fillStyle = ch.b ? shade(ch.b.p.color, -0.2) : '#b45309'; c.fill(); c.fillStyle = '#78350f'; c.fillRect(x - 17, y + 4, 4, 14); c.fillRect(x + 13, y + 4, 4, 14); }
     drawBodies(c, this.bs);
     if (this.ph === 'music') { for (let i = 0; i < 3; i++) emo(c, i % 2 ? '🎵' : '🎶', 380 + i * 100, 40 + Math.sin(this.t * 4 + i) * 8, 30); }
@@ -597,7 +599,7 @@ const Cake = {
     if (Math.hypot(a.x - b.x, a.y - b.y) < 50 && b.cd <= 0 && Math.random() < 0.2) { b.fx = ox / ol; b.fy = oy / ol; p.in.a = 1; }
   },
   draw(c) {
-    rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.fillStyle = '#4d7c0f'; c.fill();
+    rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.fillStyle = '#4d7c0f'; c.fill(); if (sprOK) { c.save(); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.clip(); drawLayerRect(c, 'cake-grass', (b) => { texFill(b, 't_grass', 0, 0, W, H, 0, 52, 0.05); for (let i = 0; i < 10; i++) spr(b, i % 2 ? 'p_bush' : 'p_grass', 60 + ((i * 263) % 840), 80 + ((i * 151) % 420), 30); }, this.A.x, this.A.y, this.A.w, this.A.h); c.restore(); }
     for (let y = 0; y < 8; y++) for (let x = 0; x < 10; x++) if ((x + y) % 2 === 0) { c.fillStyle = 'rgba(239,68,68,.55)'; c.fillRect(230 + x * 50, 100 + y * 50, 50, 50); } else { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(230 + x * 50, 100 + y * 50, 50, 50); }
     emo(c, '🍉', 270, 140, 30); emo(c, '🧃', 690, 450, 28); emo(c, '🥪', 690, 140, 30);
     circle(c, 480, 300, 48, 'rgba(0,0,0,.25)'); emo(c, '🎂', 480, 288, 80);
@@ -610,14 +612,15 @@ const Cake = {
 
 // ============ الخشبة المتوازنة ============
 const Balance = {
-  id: 'balance', controls: 'lr',
-  desc: TR('كلكم واقفين على خشبة فوق صخرة، وهي بتميل حسب وزنكم! إذا تجمّعتوا بجهة وحدة بتميل وبتزحلقوا. والخشبة عم تحترق من الطرفين وتقصر… آخر واحد بيضل فوقها بيربح!'),
-  hint: TR('استعمل ◀ ▶ لتمشي، وحاول توازن الخشبة'),
+  id: 'balance', controls: 'stick', label: TR('نطّ! 🦘'),
+  desc: TR('كلكم واقفين على خشبة فوق صخرة، وهي بتميل حسب وزنكم! والحجار بتنزل من السما على أطرافها وبتقلب الميلان. فيكم تنطّوا وتطلعوا فوق بعض! والخشبة عم تحترق من الطرفين… آخر واحد بيضل فوقها بيربح!'),
+  hint: TR('امشي بالعصا، والزر لتنطّ فوق غيرك أو تهرب من الحجر'),
   init(ps) {
     this.t = 0; this.n = ps.length; this.endAt = null; this.L0 = 760; this.L = this.L0; this.th = 0; this.om = 0; this.px = 480; this.py = 330;
-    this.bs = ps.map((p, i) => ({ p, s: ps.length > 1 ? -300 + (i * 600) / (ps.length - 1) : 0, v: 0, alive: true, r: 20, elim: 0, f: 1 }));
-    this.wind = 0; this.wt = 6;
+    this.bs = ps.map((p, i) => ({ p, s: ps.length > 1 ? -300 + (i * 600) / (ps.length - 1) : 0, v: 0, alive: true, r: 20, elim: 0, f: 1, h: 0, vh: 0, on: null, off: 0, pa: 0, cd: 0 }));
+    this.wind = 0; this.wt = 6; this.rocks = []; this.rt = 4;
   },
+  above(q, b) { for (let x = q.on, k = 0; x && k < 9; x = x.on, k++) if (x === b) return true; return false; },
   update(dt) {
     this.t += dt; this.L = Math.max(170, this.L0 - Math.max(0, this.t - 5) * 11);
     this.wt -= dt; if (this.wt <= 0) { this.wt = rand(5, 9); this.wind = rand(-1, 1) * 260; popEmo(this.wind > 0 ? 120 : 840, 140, '💨'); sfx('whoosh'); }
@@ -625,22 +628,60 @@ const Balance = {
     let tq = 0; for (const b of this.bs) if (b.alive) tq += b.s;
     this.om += (tq * 0.0000065 * 60 - this.om * 1.4 - this.th * 0.25) * dt;
     this.th = clamp(this.th + this.om * dt, -0.55, 0.55); if (Math.abs(this.th) >= 0.55) this.om *= 0.3;
-    const al = this.bs.filter((b) => b.alive);
-    for (const b of al) {
-      const inp = b.p.in.x || 0; if (inp) b.f = inp;
-      b.v += (inp * 900 + Math.sin(this.th) * 900 + this.wind) * dt; b.v *= Math.pow(0.12, dt); b.s += b.v * dt;
+    const cs = Math.cos(this.th), sn = Math.sin(this.th);
+    // حجار من السما
+    this.rt -= dt;
+    if (this.rt <= 0) { this.rt = rand(3, 5.5) * (this.t > 30 ? 0.7 : 1); const side = Math.random() < 0.5 ? -1 : 1; this.rocks.push({ s: side * rand(0.28, 0.46) * this.L, x: 0, y: -50, vx: 0, vy: 0, r: 20, warn: 1.1, hit: 0, rot: 0 }); }
+    for (const k of [...this.rocks]) {
+      if (k.warn > 0) { k.warn -= dt; k.x = this.px + k.s * cs; continue; }
+      k.vy += 1700 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += dt * (k.hit ? 8 : 2);
+      if (!k.hit) {
+        const yp = this.py + Math.tan(this.th) * (k.x - this.px) - 6, ss = (k.x - this.px) / cs;
+        if (k.y + k.r >= yp && Math.abs(ss) < this.L / 2) {
+          k.hit = 1; const sg = Math.sign(ss) || 1; this.om += sg * (0.7 + 1.1 * Math.abs(ss) / (this.L / 2));
+          k.vy = -380; k.vx = sg * 230; shake(6); sfx('boom'); puff(k.x, yp, 60, 0.6); burst(k.x, yp, ['#9ca3af', '#d6a26b', '#6b7280'], 14, 240, 0.5, 6);
+          for (const b of this.bs) if (b.alive && Math.abs(b.s - ss) < b.r + k.r + 14 && b.h < 40) { b.on = null; b.v += (Math.sign(b.s - ss) || sg) * 650; b.vh = 380; b.h = Math.max(b.h, 1); const [x, y] = this.pos(b); popEmo(x, y - 40, '💫'); vibe(b.p, [80]); }
+        }
+      }
+      if (k.y > H + 80) this.rocks.splice(this.rocks.indexOf(k), 1);
     }
-    al.sort((a, q) => a.s - q.s);
-    for (let i = 0; i + 1 < al.length; i++) { const a = al[i], q = al[i + 1], d = q.s - a.s, m = a.r + q.r; if (d < m) { const o = (m - d) / 2; a.s -= o; q.s += o; const rv = a.v - q.v; if (rv > 0) { a.v -= rv * 0.9; q.v += rv * 0.9; if (rv > 200) sfx('tap'); } } }
-    for (const b of al) if (Math.abs(b.s) > this.L / 2) { b.alive = false; b.elim = this.t; const [x, y] = this.pos(b); flyAway(x, y, b.r, b.p.color); burst(x, y, b.p.color, 14, 220, 0.6, 5); knockedOut(b.p, TR('وقعت! 🪵')); }
+    const al = this.bs.filter((b) => b.alive).sort((a, q) => a.h - q.h);
+    for (const b of al) {
+      const inp = clamp(b.p.in.x || 0, -1, 1); if (Math.abs(inp) > 0.15) b.f = Math.sign(inp);
+      const a = b.p.in.a ? 1 : 0, jump = a && !b.pa; b.pa = a; b.cd -= dt;
+      if (b.on && !b.on.alive) { b.on = null; b.vh = 0; }
+      if (jump && (b.h <= 0 || b.on) && b.cd <= 0) { b.vh = 560; b.on = null; b.h = Math.max(b.h, 1); b.cd = 0.35; sfx('boing'); }
+      if (b.on) {
+        b.off += inp * 150 * dt; b.s = b.on.s + b.off; b.h = b.on.h + b.on.r * 1.9; b.v = b.on.v;
+        if (Math.abs(b.off) > b.r * 1.15) { b.on = null; b.vh = 60; }
+        continue;
+      }
+      const air = b.h > 0;
+      b.v += (inp * 900 * (air ? 0.55 : 1) + (air ? 0 : sn * 900) + this.wind) * dt; b.v *= Math.pow(air ? 0.5 : 0.12, dt); b.s += b.v * dt;
+      if (air) {
+        const pv = b.h; b.vh -= 1500 * dt; b.h += b.vh * dt;
+        if (b.vh < 0) for (const q of al) {
+          if (q === b || this.above(q, b) || Math.abs(q.s - b.s) > q.r) continue;
+          const top = q.h + q.r * 1.9; if (b.h <= top && pv >= top - 6) { b.on = q; b.off = b.s - q.s; b.h = top; b.vh = 0; sfx('plop'); if (this.t - (b.ec || -9) > 3) { b.ec = this.t; const [x, y] = this.pos(b); popEmo(x, y - 36, pick(['😆', '🤪', '😂'])); } break; }
+        }
+        if (!b.on && b.h <= 0) { b.h = 0; b.vh = 0; this.om += b.s * 0.0000035 * 60; }
+      }
+    }
+    const gr = al.filter((b) => b.h <= 0 && !b.on).sort((a, q) => a.s - q.s);
+    for (let i = 0; i + 1 < gr.length; i++) { const a = gr[i], q = gr[i + 1], d = q.s - a.s, m = a.r + q.r; if (d < m) { const o = (m - d) / 2; a.s -= o; q.s += o; const rv = a.v - q.v; if (rv > 0) { a.v -= rv * 0.9; q.v += rv * 0.9; if (rv > 200) sfx('tap'); } } }
+    for (const b of al) if (b.h <= 0 && !b.on && Math.abs(b.s) > this.L / 2) { b.alive = false; b.elim = this.t; const [x, y] = this.pos(b); flyAway(x, y, b.r, b.p.color); burst(x, y, b.p.color, 14, 220, 0.6, 5); knockedOut(b.p, TR('وقعت! 🪵')); }
     const left = this.bs.filter((b) => b.alive).length;
     if ((this.n > 1 ? left <= 1 : left === 0 || this.t > 40) || this.t > 75) if (endSoon(this)) { this.over = true; this.ranking = rankBy(this.bs.map((b) => b.p), (p) => { const b = this.bs.find((q) => q.p === p); return b.alive ? 1e6 - Math.abs(b.s) : b.elim; }); }
   },
-  pos(b) { const c = Math.cos(this.th), s = Math.sin(this.th); return [this.px + b.s * c + s * (b.r + 8), this.py + b.s * s - c * (b.r + 8)]; },
+  pos(b) { const c = Math.cos(this.th), s = Math.sin(this.th), up = b.r + 8 + b.h; return [this.px + b.s * c + s * up, this.py + b.s * s - c * up]; },
   bot(p) {
     const b = this.bs.find((q) => q.p === p); if (!b || !b.alive) return; const ai = p.ai; ai.w = (ai.w || 0) - 1 / 60; if (ai.w > 0) return; ai.w = rand(0.1, 0.3);
+    p.in.a = 0;
     let others = 0; for (const q of this.bs) if (q.alive && q !== b) others += q.s;
     let target = clamp(-others * 0.8 - this.th * 300, -this.L / 2 + 50, this.L / 2 - 50); if (Math.random() < 0.15) target += rand(-120, 120);
+    const rk = this.rocks.find((k) => !k.hit && Math.abs(k.s - b.s) < 70);
+    if (rk) { target = b.s + (b.s > rk.s ? 90 : -90); if (rk.warn <= 0.15 && Math.random() < 0.6) p.in.a = 1; }
+    else if (Math.random() < 0.025) p.in.a = 1;
     const d = target - b.s; p.in.x = Math.abs(d) < 18 ? 0 : d > 0 ? 1 : -1; if (Math.abs(b.s) > this.L / 2 - 45) p.in.x = b.s > 0 ? -1 : 1;
   },
   draw(c) {
@@ -656,9 +697,17 @@ const Balance = {
     rrect(c, -L / 2, -6, L, 18, 6); c.fillStyle = '#b7793f'; c.fill(); c.fillStyle = '#d49a5c'; c.fillRect(-L / 2 + 4, -5, L - 8, 5);
     c.strokeStyle = 'rgba(90,50,20,.5)'; c.lineWidth = 2; for (let x = -L / 2 + 40; x < L / 2; x += 70) { c.beginPath(); c.moveTo(x, -4); c.lineTo(x + 18, 10); c.stroke(); }
     for (const sgn of [-1, 1]) { const ex = (sgn * L) / 2; c.fillStyle = '#2b1a10'; c.fillRect(ex - (sgn > 0 ? 10 : 0), -6, 10, 18); for (let k = 0; k < 4; k++) { const fx = ex + rand(-6, 6), fy = -8 - rand(0, 26); circle(c, fx, fy, rand(4, 10), pick(['#ffd23f', '#ff8c42', '#ff4d6d'])); } }
+    // ظل الحجر قبل ما ينزل
+    for (const k of this.rocks) if (!k.hit && Math.abs(k.s) < L / 2) { const a = k.warn > 0 ? 1 - k.warn / 1.1 : 1; c.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(this.t * 12)); c.fillStyle = '#ef4444'; c.beginPath(); c.ellipse(k.s, -8, 10 + a * 16, 5 + a * 3, 0, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; }
     c.restore();
     circle(c, this.px, this.py + 4, 10, '#6b4a33');
-    for (const b of this.bs) { if (!b.alive) continue; const [x, y] = this.pos(b); c.save(); c.translate(x, y); c.rotate(this.th); blob(c, 0, 0, b.r, b.p.color, { lx: clamp(b.v / 400, -1, 1), walk: Math.abs(b.v) / 220, name: b.p.name, bot: b.p.bot, noShadow: true }); c.restore(); }
+    for (const k of this.rocks) {
+      if (k.warn > 0) { txt(c, '⚠️', k.x, 40 + Math.sin(this.t * 14) * 3, 24, '#fff', 'center', null); continue; }
+      c.save(); c.translate(k.x, k.y); c.rotate(k.rot); c.fillStyle = '#57534e'; c.beginPath(); for (let i = 0; i < 8; i++) { const an = (i / 8) * Math.PI * 2, rr = k.r * (0.82 + ((i * 37) % 5) * 0.06); c.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } c.closePath(); c.fill();
+      c.fillStyle = '#a8a29e'; c.beginPath(); c.arc(-k.r * 0.25, -k.r * 0.3, k.r * 0.38, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    const vis = this.bs.filter((b) => b.alive).sort((a, q) => a.h - q.h);
+    for (const b of vis) { const [x, y] = this.pos(b); c.save(); c.translate(x, y); c.rotate(this.th); blob(c, 0, 0, b.r, b.p.color, { lx: clamp(b.v / 400, -1, 1), walk: b.on || b.h > 0 ? 0 : Math.abs(b.v) / 220, name: b.p.name, bot: b.p.bot, noShadow: true }); c.restore(); }
     rrect(c, 380, 14, 200, 36, 18); c.fillStyle = 'rgba(14,6,40,.55)'; c.fill();
     txt(c, aliveText(this.bs.filter((b) => b.alive).length), 480, 32, 17, '#fff', 'center', null);
     const tilt = this.th / 0.55; rrect(c, 330, 58, 300, 10, 5); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); circle(c, 480 + tilt * 145, 63, 9, Math.abs(tilt) > 0.6 ? '#f2545b' : '#6cc644');
@@ -696,7 +745,7 @@ const Stack = {
   },
   bot(p) { const s = this.st.find((q) => q.p === p); if (!s || s.done) return; const top = s.blocks[s.blocks.length - 1], ai = p.ai; if (ai.n !== s.blocks.length) { ai.n = s.blocks.length; ai.err = rand(-1, 1) * (3 + s.blocks.length * 0.9); } if (Math.abs(s.cur.x - (top.x + ai.err)) < 3 + s.sp * 0.012) this.input(p, { tap: 1 }); },
   draw(c) {
-    drawLayer(c, 'stack-bg', (b) => { const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1e3a8a'); g.addColorStop(1, '#7dd3fc'); b.fillStyle = g; b.fillRect(0, 0, W, H); for (let i = 0; i < 6; i++) { b.globalAlpha = 0.6; const x = 80 + i * 160, y = 90 + (i % 3) * 60; circle(b, x, y, 22, '#fff'); circle(b, x + 24, y - 8, 26, '#fff'); circle(b, x + 50, y, 20, '#fff'); } b.globalAlpha = 1; b.fillStyle = '#365314'; b.fillRect(0, 500, W, 40); b.fillStyle = '#4d7c0f'; b.fillRect(0, 500, W, 6); });
+    drawLayer(c, 'stack-bg', (b) => { const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1e3a8a'); g.addColorStop(1, '#7dd3fc'); b.fillStyle = g; b.fillRect(0, 0, W, H); if (scene(b, 'castles', 100, 'rgba(30,58,138,.25)')) return; for (let i = 0; i < 6; i++) { b.globalAlpha = 0.6; const x = 80 + i * 160, y = 90 + (i % 3) * 60; circle(b, x, y, 22, '#fff'); circle(b, x + 24, y - 8, 26, '#fff'); circle(b, x + 50, y, 20, '#fff'); } b.globalAlpha = 1; b.fillStyle = '#365314'; b.fillRect(0, 500, W, 40); b.fillStyle = '#4d7c0f'; b.fillRect(0, 500, W, 6); });
     const BH = this.BH, gy = 500;
     for (const s of this.st) {
       const cx = this.x0 + this.cw * (s.i + 0.5);
@@ -750,7 +799,7 @@ const Bombs = {
     const bm = { tx, ty, owner: b, fuse: 2.4, range: b.range, pass: new Set() }; for (const q of this.bs) if (q.alive && this.onTile(q, tx, ty)) bm.pass.add(q); this.bombs.push(bm); b.cd = 0.8; sfx('poke'); return true;
   },
   explode(bm) {
-    this.bombs.splice(this.bombs.indexOf(bm), 1); sfx('boom'); shake(7); let broke = false;
+    this.bombs.splice(this.bombs.indexOf(bm), 1); sfx('boom'); boomFx(this.cx(bm.tx), this.cy(bm.ty), 110); shake(7); let broke = false;
     for (const [x, y] of this.blast(bm.tx, bm.ty, bm.range)) {
       this.flames.push({ tx: x, ty: y, t: 0.5, c: x === bm.tx && y === bm.ty });
       const i = y * this.C + x;
@@ -822,14 +871,16 @@ const Bombs = {
       b.fillStyle = '#1f3d1c'; b.fillRect(0, 0, W, H);
       for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) {
         const X = this.ox + x * TS, Y = this.oy + y * TS, v = this.g[y * this.C + x];
-        b.fillStyle = (x + y) % 2 ? '#5aa646' : '#64b34f'; b.fillRect(X, Y, TS, TS);
+        b.fillStyle = (x + y) % 2 ? '#5aa646' : '#64b34f'; b.fillRect(X, Y, TS, TS); if (sprOK) { texFill(b, 't_grass', X, Y, TS, TS, 0, TS, (x + y) % 2 ? 0.08 : 0); }
         if (v === 1) { b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(X + 3, Y + 6, TS - 4, TS - 4); b.fillStyle = '#6b7280'; rrect(b, X + 1, Y + 1, TS - 2, TS - 2, 6); b.fill(); b.fillStyle = '#9ca3af'; rrect(b, X + 4, Y + 3, TS - 8, TS * 0.45, 5); b.fill(); b.fillStyle = '#4b5563'; b.fillRect(X + 1, Y + TS - 7, TS - 2, 6); }
       }
+      for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) if (this.g[y * this.C + x] === 1 && sprOK) { const X = this.ox + x * TS, Y = this.oy + y * TS; b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(X + 3, Y + 6, TS - 4, TS - 4); texFill(b, 't_stone', X + 1, Y + 1, TS - 2, TS - 2, 6, TS - 2); edgeShade(b, X + 1, Y + 1, TS - 2, TS - 2, 6, 0.3); }
       grain(b, this.ox, this.oy, this.C * TS, this.R * TS, 400, 'rgba(20,60,20,.18)', 4);
     });
     for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) if (this.g[y * this.C + x] === 2) {
       const X = this.ox + x * TS, Y = this.oy + y * TS;
       c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(X + 5, Y + 8, TS - 8, TS - 8);
+      if (spr(c, 'p_boxCrate', X + TS / 2, Y + TS / 2, TS - 4, TS - 4)) continue;
       rrect(c, X + 3, Y + 3, TS - 6, TS - 6, 6); c.fillStyle = '#b45309'; c.fill(); c.strokeStyle = '#78350f'; c.lineWidth = 3; c.stroke();
       c.beginPath(); c.moveTo(X + 7, Y + 7); c.lineTo(X + TS - 7, Y + TS - 7); c.moveTo(X + TS - 7, Y + 7); c.lineTo(X + 7, Y + TS - 7); c.stroke();
       c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(X + 6, Y + 6, TS - 12, 5);
@@ -839,7 +890,7 @@ const Bombs = {
     for (const it of this.items) { const x = this.cx(it.tx), y = this.cy(it.ty) + Math.sin(it.t * 4) * 3; circle(c, x, y + 4, 16, 'rgba(0,0,0,.25)'); circle(c, x, y, 17, it.k === 'range' ? '#f97316' : '#3b82f6'); circle(c, x, y, 13, '#fff'); emo(c, it.k === 'range' ? '🔥' : '💣', x, y, 18); }
     for (const bm of this.bombs) {
       const x = this.cx(bm.tx), y = this.cy(bm.ty), pul = 1 + Math.sin(bm.fuse * (bm.fuse < 0.8 ? 30 : 10)) * 0.08;
-      circle(c, x + 2, y + 8, 15, 'rgba(0,0,0,.3)'); circle(c, x, y, 17 * pul, bm.fuse < 0.8 && ((bm.fuse * 12) | 0) % 2 ? '#ef4444' : '#1f2937');
+      circle(c, x + 2, y + 8, 15, 'rgba(0,0,0,.3)'); if (bm.fuse < 0.8 && ((bm.fuse * 12) | 0) % 2) circle(c, x, y, 22 * pul, 'rgba(239,68,68,.7)'); if (spr(c, 'p_bomb', x, y - 2, 40 * pul)) continue; circle(c, x, y, 17 * pul, bm.fuse < 0.8 && ((bm.fuse * 12) | 0) % 2 ? '#ef4444' : '#1f2937');
       circle(c, x - 6, y - 6, 5, 'rgba(255,255,255,.45)'); c.strokeStyle = '#c9a36b'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 8, y - 12); c.quadraticCurveTo(x + 14, y - 20, x + 18, y - 22); c.stroke(); circle(c, x + 18, y - 23, 3 + Math.random() * 3, '#ffd23f');
     }
     for (const f of this.flames) { const x = this.cx(f.tx), y = this.cy(f.ty), k = f.t / 0.5, s = TS * (0.55 + 0.45 * k); c.globalAlpha = Math.min(1, k * 1.6); rrect(c, x - s / 2, y - s / 2, s, s, s * 0.35); c.fillStyle = '#f97316'; c.fill(); rrect(c, x - s * 0.32, y - s * 0.32, s * 0.64, s * 0.64, s * 0.25); c.fillStyle = '#fde047'; c.fill(); c.globalAlpha = 1; }
@@ -858,4 +909,3 @@ const IMPL = {
   memory: Memory, missing: Missing, shells: Shells, pattern: Pattern, shadow: Shadow, sizes: Sizes, maze: Maze, puzzle: Puzzle,
   artist: Artist, chairs: Chairs, liar: Liar, cake: Cake, balance: Balance, stack: Stack, bombs: Bombs,
 };
-const GAMES = GAME_META.map((m) => Object.assign(IMPL[m.id], { title: m.title, meta: m, color: m.c1 }));

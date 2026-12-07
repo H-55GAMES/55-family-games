@@ -22,7 +22,7 @@ function tryDash(b, power) {
   const a = b.p.in.a; let did = false;
   if (a && !b.lastA && b.cd <= 0 && b.stun <= 0) {
     b.vx += b.fx * power; b.vy += b.fy * power; b.cd = 1.1; b.dash = 0.28; did = true;
-    sfx('dash'); burst(b.x, b.y, b.p.color, 8, 160, 0.35, 5);
+    sfx('dash'); burst(b.x, b.y, b.p.color, 8, 160, 0.35, 5); puff(b.x, b.y + b.r * 0.7, b.r * 1.6, 0.5);
   }
   b.lastA = a; return did;
 }
@@ -78,12 +78,14 @@ const Sumo = {
   },
   draw(c) {
     const { cx, cy, R } = this;
-    const lv = c.createRadialGradient(cx, cy, R, cx, cy, R + 260); lv.addColorStop(0, '#ff7a18'); lv.addColorStop(0.35, '#c2410c'); lv.addColorStop(1, 'rgba(60,10,10,0)');
+    drawLayer(c, 'sumo-bg', (b) => { b.fillStyle = '#7c2d12'; b.fillRect(0, 0, W, H); texFill(b, 't_lava', 0, 0, W, H, 0, 64, 0.15); });
+    const lv = c.createRadialGradient(cx, cy, R, cx, cy, R + 260); lv.addColorStop(0, 'rgba(255,170,60,.65)'); lv.addColorStop(0.35, 'rgba(194,65,12,.25)'); lv.addColorStop(1, 'rgba(40,5,5,.55)');
     c.fillStyle = lv; c.fillRect(0, 0, W, H);
     for (let i = 0; i < 6; i++) { const a = this.t * 0.4 + i, rr = R + 40 + ((this.t * 30 + i * 37) % 120); circle(c, cx + Math.cos(a * 1.7) * rr, cy + Math.sin(a * 1.3) * rr * 0.7, 6 + (i % 3) * 3, 'rgba(255,220,120,.35)'); }
     circle(c, cx, cy, R + 14, 'rgba(0,0,0,.35)');
     const g = c.createRadialGradient(cx, cy - R * 0.3, R * 0.1, cx, cy, R); g.addColorStop(0, '#7656d0'); g.addColorStop(1, '#3b2683');
     circle(c, cx, cy, R, g);
+    if (sprOK) { c.save(); c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.clip(); drawLayerRect(c, 'sumo-ring', (b) => texFill(b, 't_stone', 0, 0, W, H, 0, 60), cx - R, cy - R, R * 2, R * 2); c.globalAlpha = 0.45; c.fillStyle = g; c.fillRect(cx - R, cy - R, R * 2, R * 2); c.globalAlpha = 1; edgeShade(c, cx - R, cy - R, R * 2, R * 2, R, 0.3); c.restore(); }
     c.lineWidth = 8; c.strokeStyle = this.t > 6 && R > 85 && ((this.t * 4) | 0) % 2 ? '#ffd23f' : '#ff4d6d';
     c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
     c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.12)';
@@ -137,10 +139,9 @@ const Meteors = {
     }
   },
   draw(c) {
-    c.fillStyle = 'rgba(255,255,255,.5)'; for (const s of this.sky) c.fillRect(s[0], s[1], s[2], s[2]);
-    c.fillStyle = '#2a1648'; c.beginPath(); c.moveTo(0, this.G);
-    for (let x = 0; x <= W; x += 80) c.lineTo(x, this.G - 30 - Math.abs(Math.sin(x * 0.013)) * 50); c.lineTo(W, this.G); c.fill();
-    c.fillStyle = '#3a1f5c'; c.fillRect(0, this.G, W, H - this.G); c.fillStyle = '#ff8c42'; c.fillRect(0, this.G, W, 4);
+    const G = this.G; let dl = false;
+    drawLayer(c, 'meteor-bg', (b) => { if (scene(b, 'desert', 300, 'rgba(70,20,90,.5)')) { for (let x = -24; x < W + 48; x += 48) spr(b, 'sandTop', x, G + 24, 48, 48); texFill(b, 't_sand', 0, G + 46, W, H - G, 0, 48, 0.1); dl = true; } else { b.fillStyle = '#2a1648'; b.fillRect(0, 0, W, H); b.fillStyle = '#3a1f5c'; b.fillRect(0, G, W, H - G); } });
+    c.fillStyle = 'rgba(255,255,255,.5)'; for (const s of this.sky) c.fillRect(s[0], s[1] * 0.6, s[2], s[2]);
     for (const m of this.ms) {
       const k = clamp(1 - (this.G - m.y) / 520, 0, 1);
       c.fillStyle = `rgba(255,90,40,${0.12 + k * 0.5})`; c.beginPath(); c.ellipse(m.x, this.G + 5, m.r * (0.5 + k), 5, 0, 0, TAU); c.fill();
@@ -218,7 +219,7 @@ const Stars = {
     for (let i = this.bombs.length - 1; i >= 0; i--) {
       const o = this.bombs[i]; o.fuse -= dt;
       if (o.fuse <= 0) {
-        this.bombs.splice(i, 1); this.booms.push({ x: o.x, y: o.y, t: 0 }); sfx('boom'); shake(9);
+        this.bombs.splice(i, 1); this.booms.push({ x: o.x, y: o.y, t: 0 }); boomFx(o.x, o.y, 130); sfx('boom'); shake(9);
         burst(o.x, o.y, ['#ff8c42', '#ffd23f', '#fff'], 22, 330, 0.6, 6);
         for (const b of this.bs) {
           const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1;
@@ -290,9 +291,10 @@ const Race = {
   },
   draw(c) {
     const { lh, y0, SX, FX } = this;
+    drawLayer(c, 'race-bg' + this.rs.length, (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); texFill(b, 't_grass', 0, 0, W, H, 0, 56, 0.25); texFill(b, 'g_sand', 40, y0, 880, lh * this.rs.length, 10, 44); edgeShade(b, 40, y0, 880, lh * this.rs.length, 10, 0.3); for (let i = 1; i < this.rs.length; i++) { b.fillStyle = 'rgba(255,255,255,.7)'; for (let x = 50; x < 910; x += 34) b.fillRect(x, y0 + i * lh - 1.5, 18, 3); } });
     this.rs.forEach((r, i) => {
       const y = y0 + i * lh;
-      c.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.09)'; c.fillRect(40, y, 880, lh);
+      c.fillStyle = i % 2 ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.06)'; c.fillRect(40, y, 880, lh);
       const sq = Math.max(6, Math.min(12, lh / 5));
       for (let yy = 0; yy * sq < lh; yy++) for (let xx = 0; xx < 2; xx++) { c.fillStyle = (xx + yy) % 2 ? '#fff' : '#222'; c.fillRect(FX - sq + xx * sq, y + yy * sq, sq, Math.min(sq, lh - yy * sq)); }
       c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(SX + 18, y + 4, 3, lh - 8);

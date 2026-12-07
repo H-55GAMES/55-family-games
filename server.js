@@ -8,11 +8,7 @@ const { WebSocketServer } = require('ws');
 
 let PORT = Number(process.env.PORT) || 3000;
 const PUB = path.join(__dirname, 'public');
-const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json'
-};
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.json': 'application/json', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 
 function lanIP() {
   const nets = os.networkInterfaces();
@@ -31,13 +27,23 @@ function lanIP() {
 const server = http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch { url = '/'; }
-  if (url === '/' || url === '') url = '/host.html';
+  if (url === '/' || url === '') url = '/home.html';
+  else if (url === '/tv' || url === '/tv/' || url === '/host') url = '/host.html';
   else if (url === '/play' || url === '/play/') url = '/play.html';
   const fp = path.normalize(path.join(PUB, url));
   if (!fp.startsWith(PUB)) { res.writeHead(403); return res.end(); }
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const ext = path.extname(fp), type = MIME[ext] || 'application/octet-stream';
+    const cache = /\.(mp4|jpg|png|woff2)$/.test(ext) ? 'public, max-age=86400' : 'no-cache';
+    const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
+    if (range && ext === '.mp4') { // الفيديو لازم يدعم التقطيع (آيفون)
+      const size = data.length, start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], size - 1) : size - 1;
+      if (start >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': cache });
+      return res.end(data.subarray(start, end + 1));
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': ext === '.mp4' ? 'bytes' : 'none' });
     res.end(data);
   });
 });
@@ -155,11 +161,11 @@ function listen(tries = 0) {
     const local = `http://localhost:${PORT}`;
     console.log('\n  ==============================================');
     console.log('   55 Family Games is running!');
-    console.log(`   Open on the big screen:  ${local}`);
+    console.log(`   Open on the big screen:  ${local}/tv`);
     console.log(`   Phones (same Wi-Fi):     http://${lanIP()}:${PORT}/play`);
     console.log('   Keep this window open while playing.');
     console.log('  ==============================================\n');
-    if (process.argv.includes('--open')) openBrowser(local);
+    if (process.argv.includes("--open")) openBrowser(local + "/tv");
   });
 }
 listen();
