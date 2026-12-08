@@ -78,6 +78,23 @@ const Sumo = {
   },
   draw(c) {
     const { cx, cy, R } = this;
+    if (USE_LL && LLP.img) {
+      // ستايل LayerLab: حلبة رملية مرفوعة وسط بحيرة، وحواليها غابة
+      const R0 = this.R0;
+      drawLayer(c, 'sumo-ll', (b) => {
+        llGround(b, 'forest', 11);
+        b.fillStyle = '#4fa7d6'; b.beginPath(); b.arc(cx, cy + 10, R0 + 46, 0, TAU); b.fill();
+        b.lineWidth = 5; b.strokeStyle = '#2f6f8f'; b.stroke();
+        b.strokeStyle = 'rgba(255,255,255,.35)'; b.lineWidth = 3; for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, rr = R0 + 24; b.beginPath(); b.arc(cx + Math.cos(a) * rr, cy + 10 + Math.sin(a) * rr, 9, Math.PI * 1.1, Math.PI * 1.9); b.stroke(); }
+        llBorder(b, 'forest', (x, y) => Math.hypot(x - cx, y - cy - 10) < R0 + 64 || y < 52, 5);
+      });
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(cx, cy + 26, R + 6, R + 2, 0, 0, TAU); c.fill();
+      c.lineWidth = 5; c.strokeStyle = '#4a3423';
+      c.fillStyle = '#a77b4d'; c.beginPath(); c.arc(cx, cy + 16, R, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = '#ecd59a'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill();
+      c.lineWidth = 3; c.strokeStyle = 'rgba(160,120,70,.35)'; c.beginPath(); c.arc(cx, cy, R * 0.62, 0, TAU); c.stroke(); c.beginPath(); c.arc(cx, cy, R * 0.2, 0, TAU); c.stroke();
+      c.lineWidth = 6; c.strokeStyle = this.t > 6 && R > 85 && ((this.t * 4) | 0) % 2 ? '#ffb020' : '#4a3423'; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
+    } else {
     drawLayer(c, 'sumo-bg', (b) => { b.fillStyle = '#7c2d12'; b.fillRect(0, 0, W, H); texFill(b, 't_lava', 0, 0, W, H, 0, 64, 0.15); });
     const lv = c.createRadialGradient(cx, cy, R, cx, cy, R + 260); lv.addColorStop(0, 'rgba(255,170,60,.65)'); lv.addColorStop(0.35, 'rgba(194,65,12,.25)'); lv.addColorStop(1, 'rgba(40,5,5,.55)');
     c.fillStyle = lv; c.fillRect(0, 0, W, H);
@@ -90,15 +107,16 @@ const Sumo = {
     c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.stroke();
     c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.12)';
     c.beginPath(); c.arc(cx, cy, R * 0.55, 0, TAU); c.stroke(); c.beginPath(); c.arc(cx, cy, R * 0.15, 0, TAU); c.stroke();
+    }
     const list = [...this.bs].sort((a, b) => a.y - b.y);
     for (const b of list) {
       if (!b.alive) { const s = Math.max(0, 1 - b.fall * 1.4); if (s > 0) blob(c, b.x, b.y + b.fall * 50, b.r * s, b.p.color, { dead: true, alpha: s, noShadow: true }); continue; }
       if (b.cd > 0) { c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 4; c.beginPath(); c.arc(b.x, b.y, b.r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - b.cd / 1.1)); c.stroke(); }
       if (b.dash > 0) { c.globalAlpha = 0.35; circle(c, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.r * 0.9, b.p.color); c.globalAlpha = 1; }
-      blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name, walk: Math.hypot(b.vx, b.vy) / 200 });
+      blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name, walk: Math.hypot(b.vx, b.vy) / 200, dir: Math.atan2(b.fy || 0, b.fx || 0.0001), mood: b.dash > 0 ? 'angry' : Math.hypot(b.x - cx, b.y - cy) > R - 30 ? 'scared' : null });
     }
-    txt(c, TR('ادفعهم برّا الحلبة!'), 480, 28, 22, '#fff');
-    txt(c, aliveText(this.bs.filter((b) => b.alive).length), 90, 28, 17, '#ffd23f');
+    txt(hudC(c), TR('ادفعهم برّا الحلبة!'), 480, 28, 22, '#fff');
+    txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 90, 28, 17, '#ffd23f');
   },
 };
 
@@ -140,7 +158,7 @@ const Meteors = {
   },
   draw(c) {
     const G = this.G; let dl = false;
-    drawLayer(c, 'meteor-bg', (b) => { if (scene(b, 'desert', 300, 'rgba(70,20,90,.5)')) { for (let x = -24; x < W + 48; x += 48) spr(b, 'sandTop', x, G + 24, 48, 48); texFill(b, 't_sand', 0, G + 46, W, H - G, 0, 48, 0.1); dl = true; } else { b.fillStyle = '#2a1648'; b.fillRect(0, 0, W, H); b.fillStyle = '#3a1f5c'; b.fillRect(0, G, W, H - G); } });
+    drawLayer(c, 'meteor-bg', (b) => { const sc = scene(b, 'desert', 300, 'rgba(70,20,90,.5)', G + 10); if (sc === 'll') dl = true; else if (sc) { for (let x = -24; x < W + 48; x += 48) spr(b, 'sandTop', x, G + 24, 48, 48); texFill(b, 't_sand', 0, G + 46, W, H - G, 0, 48, 0.1); dl = true; } else { b.fillStyle = '#2a1648'; b.fillRect(0, 0, W, H); b.fillStyle = '#3a1f5c'; b.fillRect(0, G, W, H - G); } });
     c.fillStyle = 'rgba(255,255,255,.5)'; for (const s of this.sky) c.fillRect(s[0], s[1] * 0.6, s[2], s[2]);
     for (const m of this.ms) {
       const k = clamp(1 - (this.G - m.y) / 520, 0, 1);
@@ -155,8 +173,8 @@ const Meteors = {
       circle(c, m.x, m.y, m.r * 1.45, 'rgba(255,120,40,.18)');
       circle(c, m.x, m.y, m.r, '#5a3a2a'); circle(c, m.x - m.r * 0.25, m.y - m.r * 0.25, m.r * 0.55, '#7d5139');
     }
-    txt(c, TR('تجنّب النيازك!'), 480, 28, 22, '#fff');
-    txt(c, aliveText(this.bs.filter((b) => b.alive).length), 90, 28, 17, '#ffd23f');
+    txt(hudC(c), TR('تجنّب النيازك!'), 480, 28, 22, '#fff');
+    txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 90, 28, 17, '#ffd23f');
     txt(c, Math.floor(this.t) + TR(' ث'), 480, 58, 16, 'rgba(255,255,255,.6)', 'center', null);
   },
 };
@@ -252,11 +270,11 @@ const Stars = {
     const list = [...this.bs].sort((a, b) => a.y - b.y);
     for (const b of list) {
       if (b.dash > 0) { c.globalAlpha = 0.35; circle(c, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.r * 0.9, b.p.color); c.globalAlpha = 1; }
-      blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name + ' ' + this.score[b.p.pid], dead: b.stun > 0.3, walk: Math.hypot(b.vx, b.vy) / 200 });
+      blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name + ' ' + this.score[b.p.pid], dead: b.stun > 0.3, walk: Math.hypot(b.vx, b.vy) / 200, mood: b.dash > 0 ? 'angry' : null });
     }
     const left = Math.max(0, Math.ceil(this.D - this.t));
-    panel(c, 430, 8, 100, 46, 23, left <= 5 ? 'rgba(255,77,109,.9)' : 'rgba(0,0,0,.45)');
-    txt(c, left, 480, 31, 28, '#fff', 'center', null);
+    panel(hudC(c), 430, 8, 100, 46, 23, left <= 5 ? 'rgba(255,77,109,.9)' : 'rgba(0,0,0,.45)');
+    txt(hudC(c), left, 480, 31, 28, '#fff', 'center', null);
     const top = [...this.bs].sort((a, b) => this.score[b.p.pid] - this.score[a.p.pid]).slice(0, 4);
     top.forEach((b, i) => { const x = 900 - i * 90; blob(c, x - 22, 31, 11, b.p.color, { noShadow: true }); txt(c, this.score[b.p.pid], x + 6, 31, 20, '#ffd23f', 'center'); });
   },
@@ -303,7 +321,7 @@ const Race = {
       txt(c, r.p.name, x, y + lh / 2 - rr - 10, Math.min(15, lh * 0.28), '#fff');
       if (r.place) { circle(c, 70, y + lh / 2, Math.min(16, lh * 0.3), r.place === 1 ? '#ffd23f' : '#fff'); txt(c, r.place, 70, y + lh / 2 + 1, Math.min(18, lh * 0.33), '#2a1660', 'center', null); }
     });
-    txt(c, TR('اضغط اضغط اضغط! 👆'), 480, 36, 24, '#fff');
+    txt(hudC(c), TR('اضغط اضغط اضغط! 👆'), 480, 36, 24, '#fff');
   },
 };
 
@@ -343,7 +361,7 @@ const React = {
   },
   draw(c) {
     const decoyOn = this.ph === 'wait' && this.decoy > 0 && this.t > this.decoy && this.t < this.decoy + 0.65;
-    let col = '#3a2f6b', label = TR('استعد…'), r = 135 + Math.sin(this.t * 3) * 4;
+    let col = USE_GUI ? '#1d3f7a' : '#3a2f6b', label = TR('استعد…'), r = 135 + Math.sin(this.t * 3) * 4;
     if (decoyOn) { col = '#ff8c42'; label = TR('مش هلق!'); r = 145; }
     else if (this.ph === 'go') { col = '#2fc97f'; label = TR('اضغط!'); r = 150 + Math.sin(this.t * 30) * 3; }
     else if (this.ph === 'show') { col = this.winner ? this.winner.color : '#555'; label = ''; }
@@ -354,7 +372,7 @@ const React = {
       if (this.winner) { blob(c, 480, 215, 52, shade(this.winner.color, 0.25), { happy: true, crown: true, noShadow: true }); txt(c, this.winner.name + TR(' الأسرع!'), 480, 300, 30, '#fff'); txt(c, Math.round(this.press[this.winner.pid] * 1000) + ' ms', 480, 336, 20, '#fff', 'center'); }
       else txt(c, TR('ولا حدا! 😅'), 480, 235, 40, '#fff');
     }
-    txt(c, TR('الجولة ') + Math.min(this.round + 1, this.N) + TR(' من ') + this.N, 480, 30, 20, '#fff');
+    txt(hudC(c), TR('الجولة ') + Math.min(this.round + 1, this.N) + TR(' من ') + this.N, 480, 30, 20, '#fff');
     const n = this.ps.length, gap = Math.min(110, 860 / n);
     this.ps.forEach((p, i) => {
       const x = 480 + (i - (n - 1) / 2) * gap, y = 452;
@@ -415,15 +433,14 @@ const Quiz = {
   },
   draw(c) {
     const q = this.cur, rev = this.ph === 'reveal';
-    txt(c, this.ph === 'ready' ? TR('جاهزين؟') : TR('سؤال ') + (this.q + 1) + TR(' من ') + this.N, 480, 30, 20, '#fff');
+    txt(hudC(c), this.ph === 'ready' ? TR('جاهزين؟') : TR('سؤال ') + (this.q + 1) + TR(' من ') + this.N, 480, 30, 20, '#fff');
     panel(c, 150, 58, 660, 130, 26);
     txt(c, this.ph === 'ready' ? '? + ? = ?' : q.text, 480, 124, 72, '#fff', 'center', null);
     if (this.ph === 'ask') { const k = 1 - this.t / this.TL; rrect(c, 170, 196, 620, 10, 5); c.fillStyle = 'rgba(255,255,255,.12)'; c.fill(); rrect(c, 170, 196, 620 * k, 10, 5); c.fillStyle = k < 0.3 ? '#ff4d6d' : '#ffd23f'; c.fill(); }
     for (let i = 0; i < 4; i++) {
       const x = i % 2 ? 490 : 150, y = i < 2 ? 222 : 324, w = 320, h = 88;
       const good = i === q.ci; c.globalAlpha = rev && !good ? 0.28 : 1;
-      rrect(c, x, y + 6, w, h, 20); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill();
-      rrect(c, x, y, w, h, 20); c.fillStyle = CH_COLORS[i]; c.fill();
+      chBox(c, i, x, y, w, h, 20);
       if (rev && good) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); }
       shapeIcon(c, i, x + w - 34, y + h / 2, 15, 'rgba(255,255,255,.85)');
       txt(c, this.ph === 'ready' ? '?' : q.opts[i], x + w / 2, y + h / 2 + 2, 46, '#fff', 'center', 'rgba(0,0,0,.25)');
@@ -510,8 +527,7 @@ function choiceBoxes(c, opts, ci, rev, y0, labels) {
   for (let i = 0; i < 4; i++) {
     const x = i % 2 ? 490 : 150, y = i < 2 ? y0 : y0 + 96, w = 320, h = 84;
     c.globalAlpha = rev && i !== ci ? 0.28 : 1;
-    rrect(c, x, y + 6, w, h, 20); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill();
-    rrect(c, x, y, w, h, 20); c.fillStyle = CH_COLORS[i]; c.fill();
+    chBox(c, i, x, y, w, h, 20);
     if (rev && i === ci) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); }
     shapeIcon(c, i, x + w - 34, y + h / 2, 15, 'rgba(255,255,255,.85)');
     txt(c, opts[i], x + w / 2, y + h / 2 + 2, 44, '#fff', 'center', 'rgba(0,0,0,.25)');
@@ -730,7 +746,7 @@ const Draw = {
       circle(c, 850, 110, 42, left <= 10 ? '#ff4d6d' : 'rgba(0,0,0,.45)'); txt(c, left, 850, 112, 32, '#fff', 'center', null);
     }
     if (this.ph === 'show' || this.ph === 'ready') {
-      c.fillStyle = 'rgba(20,10,50,.85)'; rrect(c, bx, by, bw, bh, 16); c.fill();
+      c.fillStyle = USE_GUI ? 'rgba(10,30,75,.88)' : 'rgba(20,10,50,.85)'; rrect(c, bx, by, bw, bh, 16); c.fill();
       if (this.drawer) { blob(c, 480, 240, 60, this.drawer.color, { happy: true }); txt(c, this.drawer.name, 480, 330, 34, '#fff'); emo(c, '🎨', 480, 395, 52); }
       else emo(c, '🎨', 480, 270, 90);
     }
@@ -813,7 +829,7 @@ const Simon = {
       c.restore();
     });
     const msg = this.ph === 'show' ? TR('👀 احفظ…') : this.ph === 'input' ? TR('👆 كرّروا من الجوال!') : this.ph === 'result' ? '✓' : '';
-    txt(c, msg, 480, 34, 24, '#fff'); txt(c, String(this.seq.length), 900, 34, 30, '#ffd23f');
+    txt(hudC(c), msg, 480, 34, 24, '#fff'); txt(hudC(c), String(this.seq.length), 900, 34, 30, '#ffd23f');
     if (this.ph === 'input') { const k = 1 - this.t / this.TL; rrect(c, 170, 52, 620, 8, 4); c.fillStyle = 'rgba(255,255,255,.12)'; c.fill(); rrect(c, 170, 52, 620 * clamp(k, 0, 1), 8, 4); c.fillStyle = '#ffd23f'; c.fill(); }
     playersRow(c, this, 470, (p, x, y) => {
       const al = this.alive[p.pid]; const pr = this.prog[p.pid] || 0;

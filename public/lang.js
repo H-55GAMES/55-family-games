@@ -3,7 +3,7 @@
 let LANG = (() => { try { const s = localStorage.getItem('lang55'); if (s === 'ar' || s === 'en') return s; } catch (e) {} return /^ar/i.test(navigator.language || '') ? 'ar' : 'en'; })();
 let TR_READY = false;
 document.addEventListener('DOMContentLoaded', () => { TR_READY = true; });
-const APP_NAME = { ar: 'ألعاب 55 العائلية', en: '55 Family Games' };
+const APP_NAME = { ar: 'دار 55', en: 'Dar 55' };
 function appName(l) { return APP_NAME[l || LANG]; }
 const _AR = /[؀-ۿ]/, _trCache = new Map();
 function TR(s, lang) {
@@ -42,6 +42,14 @@ function langBtnHTML() { return `<button class="langbtn" id="langBtn" type="butt
 
 // ---------- آخر التحديثات (الأحدث أول) ----------
 const NEWS = [
+  { v: '2.3', d: '2026-12-09', ar: ['🎉 6 ألعاب جديدة، وصرنا 50 لعبة!', '🙈 الغميضة، 🪢 مربوطين بحبل، 🅿️ صفّ السيارة', '🏎️ دفش عالطريق، 🏹 معركة الأسهم، 🎨 لوّن الأرض', '🖼️ صور جديدة للألعاب، وكل الألعاب صارت بصفحة وحدة', '🚗 سيارات التصادم صار شكلها جديد'], en: ['🎉 6 new games: 50 games now!', '🙈 Hide & Seek, 🪢 Roped Together, 🅿️ Park It!', '🏎️ Highway Smash, 🏹 Arrow Battle, 🎨 Paint the Floor', '🖼️ New game thumbnails, and all games on one page', '🚗 Bumper Cars got new cars'] },
+  { v: '2.2', d: '2026-12-09', ar: ['🏠 اسمنا الجديد: دار 55!', '📺 التلفزيون صار يفتح الشاشة الكبيرة مباشرة', '🔗 رابط الشاشة التانية صار أقصر: /w'], en: ['🏠 Our new name: Dar 55!', '📺 TVs now open the big screen directly', '🔗 Shorter second-screen link: /w'] },
+  { v: '2.1', d: '2026-12-09', ar: ['⛰️ ملك التلة: صار في تلال حقيقية وعلم ذهبي، وفوق التلة الأرض أثبت فبتقدر تضل عليها', '🧺 لمّ الفواكه: صرتو تشيلوا السلة فوق راسكم', '🥤 لعبة الكاسات: الكاسات صارت على طاولة', '🗑️ شلنا 4 ألعاب: الأرض الصابون، رمي السهام، قفز الحواجز، والطباخ المستعجل. صار المجموع 44 لعبة'], en: ['⛰️ King of the Hill: real hills with a golden flag, and the hilltop is steadier so you can hold it', '🧺 Fruit Catch: you now carry the basket on your head', '🥤 Shell Game: the cups now sit on a table', '🗑️ We removed 4 games: Soap Floor, Darts, Hurdles and Rush Chef. Now 44 games'] },
+  { v: '2.0', d: '2026-12-08', ar: ['📺 شاشات تانية: كل صديق بيفتح …/watch على تلفزيونه وبيكتب الرمز، وبيشوف اللعبة مباشرة وهو ببيته', '⚡ تحكم أسرع: الجوال صار يحكي مع الشاشة مباشرة بدون ما يمرق عالسيرفر'], en: ['📺 Second screens: each friend opens …/watch on their own TV, types the code and watches live from home', '⚡ Faster controls: phones now talk to the main screen directly, not through the server'] },
+  { v: '1.9', d: '2026-12-08', ar: ['👥 وضع الجمهور: اللي بيدخل بعد الـ8 بيشجّع من جواله، وبيتوقّع مين رح يربح كل جولة', '📖 قبل كل لعبة، الجوال بيشرح الهدف وكيف تتحكم برسمة متحركة', '😀 إيموجي ثلاثية الأبعاد بنفس الشكل على كل الأجهزة', '🪨 صخور وعشب وورود حقيقية جوّا الساحات', '🔘 أزرار الجوال الكبيرة والعصا صارت بستايل اللعبة، وانتقال جديد بين الشاشات'], en: ['👥 Audience mode: anyone who joins after 8 cheers from their phone and guesses each round\'s winner', '📖 Before every game, your phone explains the goal and the controls with a small animation', '😀 3D emoji that look the same on every device', '🪨 Real rocks, grass and flowers inside the arenas', '🔘 New big phone buttons and joystick, and a new screen transition'] },
+  { v: '1.8', d: '2026-12-08', ar: ['🎮 أزرار ولوحات وميداليات جديدة من LayerLab على الشاشة والجوال، وكلها بلون كحلي واحد', '🖍️ كل الأشكال بالألعاب صار إلها حواف غامقة متل الرسوم الكرتونية', '🧩 المتاهة والمطبخ وألعاب الأسئلة صار شكلها أحلى وأوضح', '🎬 فيديوهات جديدة لكل لعبة وصفحة رئيسية بالشكل الجديد', '🗑️ شلنا لعبة «قلّد الوجه»، وصار المجموع 48 لعبة'], en: ['🎮 New LayerLab buttons, panels and medals on the TV and phone, all in one navy theme', '🖍️ Every shape in the games now has a dark cartoon outline', '🧩 The maze, the kitchen and the quiz games look clearer and nicer', '🎬 New video for every game and a redesigned home page', '🗑️ We removed "Copy the Face", now 48 games'] },
+  { v: '1.7', d: '2026-12-07', ar: ['🎨 شكل جديد كليًا: شخصيات وخرائط وخلفيات مرسومة باحتراف من LayerLab بكل الألعاب', '✨ حركة جديدة للأزرار والقوائم على الشاشة والتليفون', '🎬 قبل كل لعبة بيطلع فيديو قصير بيوري كيف بتنلعب', '🍃 جو لكل لعبة: إضاءة ناعمة، وأوراق شجر وثلج وشرار طايرين', '🔊 رجعت الأصوات القديمة متل ما اخترتوا، مع صوت انتقال جديد'], en: ['🎨 A whole new look: professionally drawn LayerLab characters, maps and backgrounds in every game', '✨ New motion for buttons and menus on the TV and phones', '🎬 A short clip before every game shows how to play', '🍃 Atmosphere for every game: soft lighting, and floating leaves, snow and sparks', '🔊 The original sounds are back as you chose, with a new transition sound'] },
+  { v: '1.6', d: '2026-12-07', ar: ['✨ رسومات أوضح بدون بكسلات: الخلفيات صارت مرسومة من النسخة الأصلية، والأرضيات بدقة مضاعفة', '🧍 الشخصيات صارت واقفة عالأرض بشد الحبل، وإلها حدود وإضاءة، وتعابير وجه: معصّب، خايف، زعلان، مبسوط', '🎬 حركة بطيئة وزوم على آخر خبطة، وومضة الانفجارات، وخطوط سرعة، وألعاب نارية بآخر السهرة', '🏞️ كل لعبة هادية صار إلها خلفية خاصة، وأزرار الجوال صار فيها لمعة متل أزرار الألعاب', '🔊 أصوات حقيقية بدل الأصوات المولّدة'], en: ['✨ Sharper graphics with no pixels: backgrounds rendered from the original vector art, and textures at double resolution', '🧍 Characters stand on the ground in Tug of War, and now have outlines, shading and expressions: angry, scared, sad, happy', '🎬 Slow-motion zoom on the final knockout, explosion flashes, speed lines and fireworks at the end', '🏞️ Every calm game has its own background, and phone buttons got a game-style shine', '🔊 Real sound effects instead of generated ones'] },
   { v: '1.5', d: '2026-12-07', ar: ['🗑️ شلنا لعبتين: صيد البيتزا وصيد السمك، وصار المجموع 49 لعبة'], en: ['🗑️ Removed 2 games: Pizza Party and Fishing, now 49 games in total'] },
   { v: '1.4', d: '2026-12-07', ar: ['🎨 رسومات جديدة بالكامل: أرضيات حقيقية (عشب، رمل، حجر، خشب، ثلج)، خلفيات مناظر، وصور بدل الإيموجي', '💥 مؤثرات جديدة: انفجارات، غبرة وقت الركض، لمعة وقت الخبطة، والشخصيات بتنضغط لما تخبط', '🏠 صفحة بداية احترافية فيها مقاطع حقيقية من الألعاب'], en: ['🎨 All-new graphics: real ground textures (grass, sand, stone, wood, snow), scenic backgrounds, and pictures instead of emoji', '💥 New effects: explosions, running dust, hit sparkles, and characters squash when they collide', '🏠 A professional home page with real clips from the games'] },
   { v: '1.3', d: '2026-12-07', ar: ['📺 صار فيك تتحكم باللعبة كلها من الشاشة الكبيرة بالماوس أو بريموت التلفزيون (الأسهم + OK)', '⏸️ زر وقفة بنص اللعبة: كمّل، تخطّي اللعبة، إنهاء، أو رجوع للبداية'], en: ['📺 Control the whole game from the big screen with a mouse or TV remote (arrows + OK)', '⏸️ In-game pause button: continue, skip game, end, or back to start'] },
@@ -61,6 +69,21 @@ function newsHTML() {
 function openNews() { let el = document.getElementById('newsModal'); if (!el) { el = document.createElement('div'); el.id = 'newsModal'; document.body.appendChild(el); el.addEventListener('click', (e) => { if (e.target === el || e.target.id === 'newsClose') el.remove(); }); } el.innerHTML = newsHTML(); markNews(); }
 
 const EN = {
+  "📺 هاي <b>الشاشة الكبيرة</b>: الأحلى تفتحها على تلفزيون أو لابتوب، أو لفّ الجوال بالعرض. وكل لاعب بيمسح الرمز بجواله.": "📺 This is the <b>big screen</b>: best on a TV or laptop, or turn your phone sideways. Each player scans the code with their phone.",
+  "أنت من الجمهور 🎉": "You're in the audience 🎉",
+  "شجّعوا من جوالكم! كل ضغطة بتطلع عالشاشة": "Cheer from your phone! Every tap shows on the screen",
+  "توقّعك: ": "Your pick: ",
+  "مين رح يربح هالجولة؟ توقّع!": "Who will win this round? Guess!",
+  "توقّعت صح! 🎉 +1": "You guessed right! 🎉 +1",
+  "مش هالمرة 😅": "Not this time 😅",
+  "الغرفة مليانة، فإنت من الجمهور. إذا فضي مكان بتدخل تلعب": "The room is full, so you're in the audience. If a spot opens, you'll join the game",
+  "الجمهور: ": "Audience: ",
+  " توقّعوا صح": " guessed right",
+  "جمهور": "Audience",
+  "المسؤول رح يبلّش اللعبة…": "The host will start the game…",
+  "شاشة تانية: ": "Second screen: ",
+  "عصا تحكم + زر": "Joystick + button",
+
   // الاسم والشعار
   'لمّة': '55 Family Games',
   'ميني جيمز وتحديات للعيلة والأصحاب': 'Mini games & challenges for family and friends',
@@ -156,7 +179,7 @@ const EN = {
   'عم يختار الألعاب… شوف الشاشة الكبيرة': 'is picking the games… look at the big screen', 'عم يختار…': 'is picking…',
   'بيقدر يبدأ فوراً من جواله': 'can start right away from their phone',
   '👑 اختيار الألعاب': '👑 Choose games', 'اختيار الألعاب': 'Choose games', '👑 المسؤول': '👑 Host',
-  '➕ بوت': '➕ Bot', '➖ بوت': '➖ Bot', '👋 سلّم عالكل': '👋 Say hi', 'حيوان': 'Animal', 'لون': 'Color', 'قبعة': 'Hat', 'وجه': 'Face', 'لبس': 'Outfit',
+  '➕ بوت': '➕ Bot', '➖ بوت': '➖ Bot', '👋 سلّم عالكل': '👋 Say hi', 'حيوان': 'Animal', 'شخصية': 'Character', 'لون': 'Color', 'قبعة': 'Hat', 'وجه': 'Face', 'لبس': 'Outfit',
   'ابدأ': 'Start', 'ابدأ اللعب': 'Start playing', '🔀 خلط جديد': '🔀 Reshuffle',
   '<b>كمّل</b>': '<b>Continue</b>', '<b>وقفة</b>': '<b>Pause</b>', 'كمّل': 'Continue', 'وقفة': 'Pause', 'التالي': 'Next',
   'ضيف صديق': 'Add a friend', 'خبّي الرمز': 'Hide the code', 'إنهاء': 'End', 'إنهاء اللعبة': 'End game', 'من الأول': 'Start over', 'رجوع للبداية': 'Back to start',
@@ -330,4 +353,45 @@ const EN = {
   "العب كمان": "Play again",
   "رجوع": "Back",
   "اختار الألعاب اللي بدك ياها": "Pick the games you want",
+  "الغميضة": "Hide & Seek",
+  "مربوطين بحبل": "Roped Together",
+  "صفّ السيارة": "Park It!",
+  "دفش عالطريق": "Highway Smash",
+  "معركة الأسهم": "Arrow Battle",
+  "لوّن الأرض": "Paint the Floor",
+  "سكّر عيونك! والباقي تخبّوا…": "close your eyes! Everyone else, hide…",
+  "عم يفتّش": "is searching",
+  "متخبّين": "hiding",
+  "مسك": "caught",
+  "إذا عم تتخبّى: ادخل جوّا شجيرة وضل ساكت. إذا عم تفتّش: دوّر بالضو، واضغط «فتّش» جنب الشجيرة": "Hiding: get inside a bush and stay still. Seeking: sweep with your light and press \"Search\" next to a bush",
+  "ارمِ 🏹": "Shoot 🏹",
+  "السهم بيطلع لوين ما إنت متّجه. اضغط الزر لترمي، وتحرّك كتير لا تكون هدف سهل!": "Arrows fly where you're facing. Press the button to shoot, and keep moving so you're not an easy target!",
+  "الطريق عم يتغيّر:": "The road is changing:",
+  "امشِ على الأماكن الفاضية ولوّن فوق ألوان غيرك. الزر = سطل دهان 🪣": "Walk over empty tiles and paint over others' colors. Button = paint bucket 🪣",
+  "انصبت بسهمين! 🏹": "Hit by two arrows! 🏹",
+  "جولة": "Round",
+  "سبلاش 🎨": "Splash 🎨",
+  "شدّ 💪": "Pull 💪",
+  "صفّوا بسرعة!": "Park now!",
+  "ضربة 💥": "Smash 💥",
+  "ضل جوّا الطريق، وادفش الباقي لبرّا. الزر بيعطيك ضربة قوية 💥": "Stay on the road and push the others off. The button gives you a big smash 💥",
+  "ضل على الأرض الخضرا ولمّ المصاري 🪙. الحبل بيشدّك مع الباقي، فتحرّكوا سوا!": "Stay on the green ground and grab coins 🪙. The rope pulls you with the others, so move together!",
+  "طلعت عن الطريق! 🚧": "You left the road! 🚧",
+  "فتّش 🔦": "Search 🔦",
+  "كل واحد معه قوس! تحرّك بالحلبة وارمِ أسهم على الباقيين. كل واحد عنده قلبين: السهم التاني بيطلّعك. تخبّى ورا الصخور، وآخر واحد بيضل بيربح.": "Everyone has a bow! Move around and shoot arrows at the others. You have two hearts: the second arrow knocks you out. Hide behind rocks; the last one standing wins.",
+  "كل واحد معه لون! وين ما بتمشي بتلوّن الأرض بلونك، وفيك تلوّن فوق لون غيرك. الزر بيرمي سطل دهان كبير. بآخر الوقت، اللي لوّن أكتر مساحة بيربح.": "Everyone has a color! Wherever you walk you paint the floor, even over other colors. The button throws a big paint bucket. When time's up, whoever painted the most wins.",
+  "كلكم عم تسوقوا بالباركنج والموسيقى شغّالة. لما توقف الموسيقى، بتختفي مواقف وبيضل أقل من عدد السيارات! صفّ سيارتك بأي موقف فاضي بسرعة. اللي ما بيلاقي موقف بيطلع، وآخر واحد بيربح.": "Drive around the parking lot while the music plays. When it stops, some spots vanish and there are fewer spots than cars! Park in any free spot fast. No spot = you're out. Last driver wins.",
+  "كلكم عم تسوقوا بسرعة على طريق سريع بيتعرّج وبيضيق مع الوقت! ادفش غيرك بسيارتك ليطلع عن الطريق. اللي بيطلع عن الطريق بيخسر، وآخر سيارة بتضل عالطريق بتربح.": "Race down a winding highway that keeps getting narrower! Ram the others off the road. Leave the road and you lose; the last car on the road wins.",
+  "كلكم مربوطين ببعض بحبل، وماشيين على طريق وعر فوق الوادي! الطريق عم ينزل لتحت، وكل شوي بيتبدّل شكله: جسر ضيّق، حجار، طريقين… ضلّوا على الطريق ولمّوا المصاري. إذا وقعت، بتنقص نقاطك والحبل بيرجعك.": "You're all tied together with a rope on a rough road over a canyon! The road keeps scrolling and changing shape: narrow bridges, stepping stones, split paths… Stay on it and grab coins. Fall off and you lose points while the rope pulls you back.",
+  "لفّ بالسيارة مع الموسيقى. لما توقف، ادخل بأي موقف فاضي 🅿️": "Drive around with the music. When it stops, get into any free spot 🅿️",
+  "لفّوا مع الموسيقى…": "Drive with the music…",
+  "ما حدا انمسك! 🌿": "Nobody was caught! 🌿",
+  "ما لقيت موقف! 🅿️": "No parking spot! 🅿️",
+  "واحد منكم بيفتّش والباقي بيتخبّوا! وقت التخبية، اللي بيفتّش لازم يسكّر عيونه 🙈، والباقي بيركضوا لجوّا الشجيرات. بعدين بتعتم الدنيا، وهو بيدوّر بالبطارية: بيمسك اللي بيشوفه، وبيفتّش الشجيرات بالزر.": "One of you seeks, the rest hide! While hiding, the seeker must close their eyes 🙈 and everyone runs into the bushes. Then it gets dark and the seeker hunts with a flashlight: catch anyone you see, and search bushes with the button.",
+  "طريق عريض": "wide road",
+  "جسر ضيّق!": "narrow bridge!",
+  "طريقين!": "split path!",
+  "حجار متفرّقة!": "stepping stones!",
+  "طريق متعرّج!": "zigzag road!",
+  "من تطوير": "Developed by",
 };

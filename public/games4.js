@@ -117,7 +117,7 @@ const Pump = {
     ai.w -= 1 / 60; if (ai.w > 0 || s.n >= ai.stop) return; ai.w = rand(0.11, 0.2); this.input(p, { tap: 1 });
   },
   draw(c) {
-    drawLayer(c, 'pump', (b) => { gbg(b, '#60a5fa', '#bfdbfe'); if (scene(b, 'grass', 150)) { for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, 464, 48, 48); texFill(b, 't_dirt', 0, 486, W, H, 0, 48); return; } for (const [x, y, s] of [[120, 90, 1], [420, 60, 0.7], [760, 110, 1.2]]) { b.fillStyle = 'rgba(255,255,255,.85)'; for (const [dx, dy, r] of [[0, 0, 26], [24, 6, 20], [-24, 6, 20]]) { b.beginPath(); b.arc(x + dx * s, y + dy * s, r * s, 0, TAU); b.fill(); } } b.fillStyle = '#4ade80'; b.fillRect(0, 440, W, 100); b.fillStyle = '#22c55e'; b.fillRect(0, 440, W, 10); });
+    drawLayer(c, 'pump', (b) => { gbg(b, '#60a5fa', '#bfdbfe'); const sc = scene(b, 'grass', 150, null, 480); if (sc === 'll') return; if (sc) { for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, 476, 48, 48); texFill(b, 'pf_dirt', 0, 499, W, H, 0, 48); return; } for (const [x, y, s] of [[120, 90, 1], [420, 60, 0.7], [760, 110, 1.2]]) { b.fillStyle = 'rgba(255,255,255,.85)'; for (const [dx, dy, r] of [[0, 0, 26], [24, 6, 20], [-24, 6, 20]]) { b.beginPath(); b.arc(x + dx * s, y + dy * s, r * s, 0, TAU); b.fill(); } } b.fillStyle = '#4ade80'; b.fillRect(0, 440, W, 100); b.fillStyle = '#22c55e'; b.fillRect(0, 440, W, 10); });
     for (const p of this.ps) {
       const s = this.st[p.pid]; if (!s) continue; const x = this.col(p), r = this.rad(s), danger = s.n / s.lim, wob = danger > 0.65 && !s.pop ? Math.sin(this.t * (30 + danger * 30)) * (danger - 0.65) * 14 : 0;
       const by = 330 - r - 40;
@@ -131,7 +131,7 @@ const Pump = {
       if (this.ph === 'show') txt(c, s.pop ? '💥' : '+' + s.pt, x, 490, 18, s.pt ? '#ffd23f' : '#fff', 'center');
     }
     rrect(c, 400, 12, 160, 40, 20); c.fillStyle = 'rgba(14,6,40,.55)'; c.fill(); txt(c, this.ph === 'pump' ? '🎈 ' + Math.max(0, Math.ceil(9 - this.t)) : '🏆', 480, 32, 20, '#fff', 'center', null);
-    txt(c, TR('الجولة') + ' ' + Math.min(this.R, this.r + 1) + '/' + this.R, 80, 32, 16, '#1e3a8a', 'center', null);
+    txt(hudC(c), TR('الجولة') + ' ' + Math.min(this.R, this.r + 1) + '/' + this.R, 80, 32, 16, '#1e3a8a', 'center', null);
   },
 };
 
@@ -161,7 +161,16 @@ const Chicken = {
   bot(p) { const b = bodyOf(this, p); if (!b) return; p.in.a = 0; const k = gnear(this.ck, b.x, b.y); if (!k) return; const tx = k.x + k.vx * 0.3, ty = k.y + k.vy * 0.3; steer(p, tx, ty, b.x, b.y, 0.25); if (Math.hypot(k.x - b.x, k.y - b.y) < 110 && b.cd <= 0 && Math.random() < 0.15) p.in.a = 1; },
   draw(c) {
     const A = this.A;
-    drawLayer(c, 'chicken', (b) => {
+    if (USE_LL && LLP.img) drawLayer(c, 'chicken-ll', (b) => {
+      llGround(b, 'autumn', 31);
+      llBorder(b, 'autumn', (x, y) => x > A.x - 40 && x < A.x + A.w + 40 && y > A.y - 36 && y < A.y + A.h + 34, 13);
+      rrect(b, A.x, A.y + 8, A.w, A.h, 22); b.fillStyle = 'rgba(0,0,0,.18)'; b.fill();
+      rrect(b, A.x, A.y, A.w, A.h, 22); b.fillStyle = '#9cc46b'; b.fill(); b.lineWidth = 5; b.strokeStyle = '#4a3423'; b.stroke();
+      const R = llRng(4); for (let i = 0; i < 40; i++) llProp(b, R() < 0.7 ? 'Forest_Grass' : 'Forest_Flower_0' + (1 + ((R() * 2) | 0)), A.x + 20 + R() * (A.w - 40), A.y + 20 + R() * (A.h - 30), 0.34);
+      b.strokeStyle = '#8a5a34'; b.lineWidth = 6; for (let x = A.x + 14; x <= A.x + A.w - 10; x += 44) { b.beginPath(); b.moveTo(x, A.y - 16); b.lineTo(x, A.y + 8); b.stroke(); } b.beginPath(); b.moveTo(A.x + 10, A.y - 8); b.lineTo(A.x + A.w - 10, A.y - 8); b.stroke();
+      for (const o of this.obs) { rrect(b, o.x, o.y + 6, o.w, o.h, 8); b.fillStyle = 'rgba(0,0,0,.22)'; b.fill(); rrect(b, o.x, o.y, o.w, o.h, 8); b.fillStyle = '#f7cf4a'; b.fill(); b.lineWidth = 3; b.strokeStyle = '#7a4f1e'; b.stroke(); b.lineWidth = 2; b.strokeStyle = '#d9a52a'; for (let i = 1; i < 4; i++) { b.beginPath(); b.moveTo(o.x + 6, o.y + (o.h * i) / 4); b.lineTo(o.x + o.w - 6, o.y + (o.h * i) / 4); b.stroke(); } }
+    });
+    else drawLayer(c, 'chicken', (b) => {
       gbg(b, '#7dd3fc', '#bae6fd'); scene(b, 'grass', 140); rrect(b, A.x, A.y, A.w, A.h, 20); b.fillStyle = '#84cc16'; b.fill(); texFill(b, 't_grass', A.x, A.y, A.w, A.h, 20, 52, -0.05); edgeShade(b, A.x, A.y, A.w, A.h, 20, 0.25);
       b.strokeStyle = '#92400e'; b.lineWidth = 6; for (let x = A.x; x <= A.x + A.w; x += 44) { b.beginPath(); b.moveTo(x, A.y - 18); b.lineTo(x, A.y + 6); b.stroke(); } b.beginPath(); b.moveTo(A.x, A.y - 10); b.lineTo(A.x + A.w, A.y - 10); b.stroke();
       for (const o of this.obs) { rrect(b, o.x, o.y + 6, o.w, o.h, 8); b.fillStyle = 'rgba(0,0,0,.25)'; b.fill(); rrect(b, o.x, o.y, o.w, o.h, 8); b.fillStyle = '#facc15'; b.fill(); b.strokeStyle = '#ca8a04'; b.lineWidth = 2; for (let i = 1; i < 4; i++) { b.beginPath(); b.moveTo(o.x + 4, o.y + (o.h * i) / 4); b.lineTo(o.x + o.w - 4, o.y + (o.h * i) / 4); b.stroke(); } }
@@ -205,61 +214,13 @@ const Chef = {
   draw(c) {
     const A = this.A;
     drawLayer(c, 'chef', (b) => {
-      gbg(b, '#78350f', '#451a03'); gtiles(b, A.x, A.y, A.w, A.h, 44, '#f5f5f4', '#d6d3d1');
+      gbg(b, '#78350f', '#451a03'); gtiles(b, A.x, A.y, A.w, A.h, 44, USE_GUI ? '#f7ead0' : '#f5f5f4', USE_GUI ? '#e8cf9e' : '#d6d3d1');
       b.fillStyle = '#a8a29e'; b.fillRect(0, 0, W, 66); b.fillStyle = '#57534e'; b.fillRect(0, 60, W, 10);
       for (let i = 0; i < 8; i++) { const x = 60 + i * 120; rrect(b, x - 34, 12, 68, 40, 8); b.fillStyle = '#e7e5e4'; b.fill(); emo(b, ['🍳', '🥘', '🔪', '🧂', '🍲', '🥄', '🫕', '🍳'][i], x, 32, 26); }
     });
     for (const it of this.items) { circle(c, it.x, it.y + 12, 12, 'rgba(0,0,0,.15)'); emo(c, it.e, it.x, it.y + Math.sin(it.t * 4) * 2, 30); }
     drawBodies(c, this.bs, { over: (b) => { const y = b.y - 62; rrect(c, b.x - 44, y - 15, 88, 30, 15); c.fillStyle = 'rgba(255,255,255,.92)'; c.fill(); b.ord.forEach((e, i) => { const x = b.x - 26 + i * 26; c.globalAlpha = i < b.k ? 0.3 : 1; emo(c, e, x, y, i === b.k ? 22 : 17); c.globalAlpha = 1; if (i < b.k) txt(c, '✓', x, y, 18, '#16a34a', 'center', null); }); emo(c, '👨‍🍳', b.x + 18, b.y - 30, 18); } });
     hudTime(c, this.D - this.t, 480, 31); scoreChips(c, this.bs.map((b) => b.p), (p) => this.sc[p.pid]);
-  },
-};
-
-// ============ 6) قلّد الوجه ============
-const FUNNY_FACES = ['🤪', '😜', '🥴', '😱', '🤢', '😤', '🥺', '😝', '🤓', '😵', '🤠', '😬', '🙄', '😮', '😡', '🤫', '😴', '🤡'];
-const Faces = {
-  id: 'faces', controls: 'choice', ui() { return { layout: 'info', title: '🤪', text: TR('استعد! 👀'), big: true }; },
-  desc: TR('بيطلع وجه مضحك على الشاشة، وكل الناس بتقلّده بوجهها الحقيقي! 🤪 بعدين كل واحد بيصوّت من جواله لأحسن واحد قلّد. كل صوت بـ300 نقطة. 3 جولات.'),
-  hint: TR('قلّد الوجه اللي على الشاشة، وبعدين صوّت لأحسن واحد'),
-  init(ps) { this.ps = ps; this.R = 3; this.r = -1; this.tot = {}; ps.forEach((p) => (this.tot[p.pid] = 0)); this.ph = 'ready'; this.t = 0; this.face = '🤪'; this.cnt = {}; this.used = []; },
-  start() { this.next(); },
-  next() {
-    this.r++; if (this.r >= this.R) { this.over = true; this.ranking = rankBy(this.ps, (p) => this.tot[p.pid]); return; }
-    do { this.face = pick(FUNNY_FACES); } while (this.used.includes(this.face)); this.used.push(this.face);
-    this.ph = 'act'; this.t = 0; this.votes = {}; sfx('go');
-    for (const p of this.ps) setUI(p, { layout: 'info', title: this.face, text: TR('قلّد هالوجه! خلّي الكل يشوفك 😂'), big: true });
-  },
-  update(dt) {
-    this.t += dt;
-    if (this.ph === 'act' && this.t > 7) {
-      if (this.ps.length < 2) { this.tot[this.ps[0].pid] += 300; this.ph = 'reveal'; this.t = 0; this.cnt = { [this.ps[0].pid]: 1 }; return; }
-      this.ph = 'vote'; this.t = 0; sfx('whoosh');
-      for (const p of this.ps) setUI(p, { layout: 'pick', cols: 4, title: TR('مين قلّد أحسن؟'), options: this.ps.map((q) => ({ text: '', color: q.color, av: q.av, sub: q.name, dis: q === p })) });
-    } else if (this.ph === 'vote' && (this.t > 15 || this.ps.every((p) => this.votes[p.pid] != null || !p.online))) {
-      this.ph = 'reveal'; this.t = 0; this.cnt = {}; for (const p of this.ps) this.cnt[p.pid] = 0;
-      for (const k in this.votes) { const q = this.ps[this.votes[k]]; if (q) this.cnt[q.pid]++; }
-      for (const p of this.ps) { const v = this.cnt[p.pid]; this.tot[p.pid] += v * 300; setUI(p, { layout: 'info', title: v ? '🏆 ' + v : this.face, text: '+' + v * 300, big: true, mood: v ? 'good' : null }); }
-      sfx('win');
-    } else if (this.ph === 'reveal' && this.t > 4.5) this.next();
-  },
-  input(p, d) { if (this.ph === 'vote' && d.c != null && this.votes[p.pid] == null) { const i = Number(d.c); if (i >= 0 && i < this.ps.length && this.ps[i] !== p) { this.votes[p.pid] = i; sfx('tap'); } } },
-  bot(p) { if (this.ph !== 'vote' || this.votes[p.pid] != null) return; const ai = p.ai; if (ai.r !== this.r) { ai.r = this.r; ai.at = rand(2, 8); } if (this.t > ai.at) { const o = this.ps.map((q, i) => i).filter((i) => this.ps[i] !== p); this.input(p, { c: pick(o) }); } },
-  draw(c) {
-    drawLayer(c, 'faces', (b) => { gbg(b, '#be185d', '#581c87'); for (let i = 0; i < 18; i++) { b.fillStyle = `rgba(255,255,255,${0.03 + (i % 3) * 0.02})`; b.beginPath(); b.moveTo(480, -40); b.lineTo(480 + Math.cos(i * 0.35 + 0.2) * 1400, -40 + Math.sin(i * 0.35 + 0.2) * 1400); b.lineTo(480 + Math.cos(i * 0.35 + 0.33) * 1400, -40 + Math.sin(i * 0.35 + 0.33) * 1400); b.fill(); } b.fillStyle = '#7f1d1d'; for (const s of [-1, 1]) { b.beginPath(); b.moveTo(480 + s * 480, 0); b.quadraticCurveTo(480 + s * 380, 200, 480 + s * 470, H); b.lineTo(480 + s * 480, H); b.fill(); } });
-    const n = this.ps.length, gap = Math.min(110, 880 / n), x0 = 480 - (gap * (n - 1)) / 2;
-    if (this.ph === 'act' || this.ph === 'ready') {
-      const k = this.ph === 'act' ? Math.min(1, this.t * 3) : 0, s = 150 + Math.sin(this.t * 6) * 8;
-      emo(c, this.face, 480, 210, s * back(k)); title(c, TR('قلّدوا الوجه!'), 480, 52, 40);
-      if (this.ph === 'act') { rrect(c, 430, 330, 100, 50, 25); c.fillStyle = 'rgba(0,0,0,.4)'; c.fill(); txt(c, Math.max(0, Math.ceil(7 - this.t)), 480, 356, 30, '#fff', 'center', null); }
-    } else if (this.ph === 'vote') { emo(c, this.face, 480, 170, 110); title(c, TR('مين قلّد أحسن؟'), 480, 52, 40); txt(c, '🗳️ ' + Object.keys(this.votes).length + '/' + n, 480, 300, 26, '#fff', 'center'); }
-    else { emo(c, this.face, 480, 150, 90); title(c, '🏆', 480, 52, 40); }
-    this.ps.forEach((p, i) => {
-      const x = x0 + i * gap, v = this.cnt[p.pid] || 0, rev = this.ph === 'reveal';
-      blob(c, x, 460, 26, p.color, { name: p.name, bot: p.bot, happy: rev && v > 0, nameSize: 12 });
-      if (this.ph === 'act') emo(c, this.face, x + 18, 420, 22);
-      if (this.ph === 'vote' && this.votes[p.pid] != null) circle(c, x + 22, 432, 7, '#3ee08f');
-      if (rev && v) { for (let j = 0; j < v; j++) emo(c, '⭐', x - (v - 1) * 9 + j * 18, 380, 18); txt(c, '+' + v * 300, x, 405, 16, '#ffd23f', 'center'); }
-    });
   },
 };
 
@@ -302,7 +263,7 @@ const Dino = {
     });
     drawBodies(c, this.bs, { under: (b) => { c.save(); c.translate(b.x, b.y + 10); if (b.vx >= 0) c.scale(-1, 1); emo(c, '🦖', 0, 0, 34); c.restore(); } });
     const mode = (this.inv.x < 0 ? '↔️' : '') + (this.inv.y < 0 ? '↕️' : '');
-    rrect(c, 380, 12, 200, 44, 22); c.fillStyle = mode ? 'rgba(220,38,38,.85)' : 'rgba(14,6,40,.55)'; c.fill(); txt(c, mode ? '🔄 ' + mode : '✅', 480, 34, 22, '#fff', 'center', null);
+    rrect(c, 380, 12, 200, 44, 22); c.fillStyle = mode ? 'rgba(220,38,38,.85)' : 'rgba(14,6,40,.55)'; c.fill(); txt(hudC(c), mode ? '🔄 ' + mode : '✅', 480, 34, 22, '#fff', 'center', null);
     if (this.flash > 0) { c.globalAlpha = Math.min(1, this.flash); emo(c, '😵', 480, 280, 120 + (1.2 - this.flash) * 40); txt(c, mode ? '🔄 ' + mode : '✅', 480, 380, 48, '#fff', 'center'); c.globalAlpha = 1; }
   },
 };
@@ -369,7 +330,7 @@ const Bowling = {
     drawBodies(c, this.bs.filter((b) => b !== this.ball));
     const B = this.ball; if (B) { c.save(); c.translate(B.x, B.y); circle(c, 0, 8, B.r, 'rgba(0,0,0,.3)'); const g = c.createRadialGradient(-8, -10, 4, 0, 0, B.r); g.addColorStop(0, shade(B.p.color, 0.3)); g.addColorStop(1, shade(B.p.color, -0.35)); circle(c, 0, 0, B.r, g); c.restore(); blob(c, B.x, B.y - 6, 16, B.p.color, { headOnly: true, noShadow: true, name: B.p.name, bot: B.p.bot }); for (const [dx, dy] of [[-8, 10], [3, 15], [10, 6]]) circle(c, B.x + dx, B.y + dy, 3, 'rgba(0,0,0,.4)'); }
     if (this.ph === 'go') hudTime(c, this.D - this.t, 480, 31);
-    txt(c, '🎳 ' + Math.min(this.r + 1, this.order.length) + '/' + this.order.length, 80, 31, 18, '#fff', 'center');
+    txt(hudC(c), '🎳 ' + Math.min(this.r + 1, this.order.length) + '/' + this.order.length, 80, 31, 18, '#fff', 'center');
     scoreChips(c, this.ps, (p) => this.tot[p.pid]);
   },
 };
@@ -408,7 +369,7 @@ const Statue = {
     for (const nt of this.notes) emo(c, '🎵', nt.x, nt.y + Math.sin(nt.t * 6) * 4, 28);
     drawBodies(c, this.bs, { over: (b) => { if (fz) { c.globalAlpha = 0.35; rrect(c, b.x - 26, b.y - 52, 52, 74, 12); c.fillStyle = '#bae6fd'; c.fill(); c.globalAlpha = 1; } } });
     if (fz) { c.fillStyle = 'rgba(147,197,253,.12)'; c.fillRect(0, 0, W, H); emo(c, '✋', 870, 110, 70 + Math.sin(this.t * 10) * 5); emo(c, '✋', 90, 110, 70 + Math.sin(this.t * 10) * 5); }
-    rrect(c, 380, 12, 200, 40, 20); c.fillStyle = fz ? 'rgba(59,130,246,.9)' : 'rgba(14,6,40,.55)'; c.fill(); txt(c, fz ? '🧊 ✋' : '💃 🎵', 480, 32, 20, '#fff', 'center', null);
+    rrect(c, 380, 12, 200, 40, 20); c.fillStyle = fz ? 'rgba(59,130,246,.9)' : 'rgba(14,6,40,.55)'; c.fill(); txt(hudC(c), fz ? '🧊 ✋' : '💃 🎵', 480, 32, 20, '#fff', 'center', null);
     txt(c, aliveText(this.bs.filter((b) => b.alive).length), 480, 525, 16, '#fff', 'center', null);
   },
 };
@@ -502,5 +463,4 @@ const Pizza = {
   },
 };
 
-Object.assign(IMPL, { noodle: Noodle, soap: Soap, pump: Pump, chicken: Chicken, chef: Chef, faces: Faces, dino: Dino, bowling: Bowling, statue: Statue, frogs: Frogs, pizza: Pizza });
-const GAMES = GAME_META.map((m) => Object.assign(IMPL[m.id], { title: m.title, meta: m, color: m.c1 }));
+Object.assign(IMPL, { noodle: Noodle, pump: Pump, chicken: Chicken, dino: Dino, bowling: Bowling, statue: Statue, frogs: Frogs, pizza: Pizza });

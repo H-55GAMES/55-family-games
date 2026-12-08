@@ -12,21 +12,25 @@ const GAME_META = [
   { id: 'count', title: TR('عدّ بسرعة'), emoji: '🍎', c1: '#9a3412', c2: '#fb923c', tag: TR('تركيز') },
   { id: 'odd', title: TR('وين المختلف؟'), emoji: '🔍', c1: '#334155', c2: '#a3e635', tag: TR('تركيز') },
   { id: 'soccer', title: TR('كرة القدم'), emoji: '⚽', c1: '#14532d', c2: '#4ade80', tag: TR('فرق') },
+  { id: 'hide', title: TR('الغميضة'), emoji: '🙈', c1: '#14532d', c2: '#86efac', tag: TR('نجاة') },
+  { id: 'rope', title: TR('مربوطين بحبل'), emoji: '🪢', c1: '#1e3a8a', c2: '#fbbf24', tag: TR('تعاون') },
+  { id: 'park', title: TR('صفّ السيارة'), emoji: '🅿️', c1: '#334155', c2: '#38bdf8', tag: TR('رد فعل') },
+  { id: 'highway', title: TR('دفش عالطريق'), emoji: '🏎️', c1: '#991b1b', c2: '#f97316', tag: TR('سباق') },
+  { id: 'arrows', title: TR('معركة الأسهم'), emoji: '🏹', c1: '#713f12', c2: '#fde047', tag: TR('أكشن') },
+  { id: 'paint', title: TR('لوّن الأرض'), emoji: '🎨', c1: '#7e22ce', c2: '#f472b6', tag: TR('سرعة') },
   { id: 'bumper', title: TR('سيارات التصادم'), emoji: '🚗', c1: '#7c2d12', c2: '#facc15', tag: TR('أكشن') },
   { id: 'golf', title: TR('أنا طابة جولف'), emoji: '⛳', c1: '#166534', c2: '#86efac', tag: TR('دقّة') },
   { id: 'koth', title: TR('ملك التلة'), emoji: '👑', c1: '#713f12', c2: '#fde047', tag: TR('أكشن') },
   { id: 'potato', title: TR('القنبلة الساخنة'), emoji: '💣', c1: '#450a0a', c2: '#f97316', tag: TR('نجاة') },
-  { id: 'floor', title: TR('الأرض اللي بتختفي'), emoji: '🟦', c1: '#1e3a8a', c2: '#38bdf8', tag: TR('نجاة') },
+  { id: 'floor', title: TR('الأرض اللي بتختفي'), emoji: '🧊', c1: '#1e3a8a', c2: '#38bdf8', tag: TR('نجاة') },
   { id: 'balloons', title: TR('فقّع البالونات'), emoji: '🎈', c1: '#831843', c2: '#f9a8d4', tag: TR('أكشن') },
   { id: 'snake', title: TR('الأفاعي'), emoji: '🐍', c1: '#052e16', c2: '#84cc16', tag: TR('نجاة') },
   { id: 'monster', title: TR('اهرب من الوحش'), emoji: '👹', c1: '#3b0764', c2: '#ef4444', tag: TR('نجاة') },
   { id: 'skate', title: TR('سباق الجليد'), emoji: '⛸️', c1: '#1e40af', c2: '#e0f2fe', tag: TR('سباق') },
   { id: 'basket', title: TR('لمّ الفواكه'), emoji: '🧺', c1: '#166534', c2: '#fbbf24', tag: TR('أكشن') },
   { id: 'stop10', title: TR('وقّف على 10'), emoji: '⏱️', c1: '#1f2937', c2: '#f59e0b', tag: TR('توقيت') },
-  { id: 'darts', title: TR('رمي السهام'), emoji: '🎯', c1: '#7f1d1d', c2: '#fca5a5', tag: TR('توقيت') },
   { id: 'gauge', title: TR('وقّف المؤشر'), emoji: '🎚️', c1: '#312e81', c2: '#a78bfa', tag: TR('توقيت') },
-  { id: 'hurdles', title: TR('قفز الحواجز'), emoji: '🏃', c1: '#9a3412', c2: '#fdba74', tag: TR('سباق') },
-  { id: 'colortap', title: TR('اضغط اللون'), emoji: '🟥', c1: '#0f172a', c2: '#f43f5e', tag: TR('رد فعل') },
+  { id: 'colortap', title: TR('اضغط اللون'), emoji: '🌈', c1: '#0f172a', c2: '#f43f5e', tag: TR('رد فعل') },
   { id: 'tug', title: TR('شدّ الحبل'), emoji: '🪢', c1: '#78350f', c2: '#fcd34d', tag: TR('فرق') },
   { id: 'memory', title: TR('كروت الذاكرة'), emoji: '🃏', c1: '#4c1d95', c2: '#f0abfc', tag: TR('ذاكرة') },
   { id: 'missing', title: TR('مين اختفى؟'), emoji: '👀', c1: '#134e4a', c2: '#5eead4', tag: TR('ذاكرة') },
@@ -42,11 +46,8 @@ const GAME_META = [
   { id: 'stack', title: TR('برج المكعبات'), emoji: '🧱', c1: '#1e3a8a', c2: '#60a5fa', tag: TR('دقّة') },
   { id: 'bombs', title: TR('حرب القنابل'), emoji: '🧨', c1: '#14532d', c2: '#f97316', tag: TR('أكشن') },
   { id: 'noodle', title: TR('النودلز اللزقة'), emoji: '🍜', c1: '#9a3412', c2: '#fcd34d', tag: TR('فرق') },
-  { id: 'soap', title: TR('الأرض الصابون'), emoji: '🧼', c1: '#0e7490', c2: '#a5f3fc', tag: TR('أكشن') },
   { id: 'pump', title: TR('البالون المنفوخ'), emoji: '🎈', c1: '#1d4ed8', c2: '#f472b6', tag: TR('توقيت') },
   { id: 'chicken', title: TR('الدجاجة المجنونة'), emoji: '🐔', c1: '#3f6212', c2: '#facc15', tag: TR('سرعة') },
-  { id: 'chef', title: TR('الطباخ المستعجل'), emoji: '👨‍🍳', c1: '#78350f', c2: '#fb923c', tag: TR('سرعة') },
-  { id: 'faces', title: TR('قلّد الوجه'), emoji: '🤪', c1: '#be185d', c2: '#fde047', tag: TR('ضحك') },
   { id: 'dino', title: TR('الديناصور الدايخ'), emoji: '🦖', c1: '#c2410c', c2: '#86efac', tag: TR('سباق') },
   { id: 'bowling', title: TR('البولينغ البشري'), emoji: '🎳', c1: '#312e81', c2: '#f59e0b', tag: TR('أكشن') },
   { id: 'frogs', title: TR('الضفادع'), emoji: '🐸', c1: '#155e75', c2: '#4ade80', tag: TR('نجاة') },
@@ -55,25 +56,29 @@ const GAME_META = [
 const _thumbCache = {};
 function hashStr(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 // صورة عريضة للعبة، بتنرسم مرة وحدة وبتنحفظ (بعد ما تتحمّل صور الحيوانات)
-function gameThumb(meta, w = 320, h = 180) {
-  const key = meta.id + w + 'x' + h; if (_thumbCache[key]) return _thumbCache[key];
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.scale(w / 320, h / 180); w = 320; h = 180;
-  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, meta.c1); g.addColorStop(1, meta.c2);
-  c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.save(); c.globalAlpha = 0.1; c.fillStyle = '#fff'; for (let x = -200; x < w; x += 36) { c.beginPath(); c.moveTo(x, h); c.lineTo(x + 18, h); c.lineTo(x + 18 + h, 0); c.lineTo(x + h, 0); c.fill(); } c.restore();
-  let seed = hashStr(meta.id); const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-  for (let i = 0; i < 8; i++) { c.globalAlpha = 0.08 + rnd() * 0.1; circle(c, rnd() * w, rnd() * h, 8 + rnd() * 40, '#fff'); }
-  c.globalAlpha = 1;
-  const rg = c.createRadialGradient(w * 0.66, h * 0.45, 4, w * 0.66, h * 0.45, h * 0.62);
-  rg.addColorStop(0, 'rgba(255,255,255,.5)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = rg; c.fillRect(0, 0, w, h);
-  c.save(); c.translate(w * 0.66, h * 0.46); c.rotate(-0.12);
-  c.globalAlpha = 0.25; emo(c, meta.emoji, 5, 9, h * 0.6); c.globalAlpha = 1; emo(c, meta.emoji, 0, 0, h * 0.58); c.restore();
-  const ready = typeof charCanvas === 'function' && charCanvas({ a: 0 }, '#888');
-  const cols = [COLORS[(seed >> 2) % 12], COLORS[(seed >> 5) % 12]];
-  const av = (k) => ({ a: (seed >> k) % 30, hat: (seed >> (k + 2)) % HATS.length, face: (seed >> (k + 4)) % 3, fit: (seed >> (k + 1)) % FITS.length });
-  if (ready) { drawChar(c, w * 0.15, h * 0.7, 26, cols[0], av(3), { noShadow: false, happy: true }); drawChar(c, w * 0.31, h * 0.78, 19, cols[1], av(6), { lx: 0.6 }); }
-  const sh = c.createLinearGradient(0, h * 0.6, 0, h); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.3)');
-  c.fillStyle = sh; c.fillRect(0, 0, w, h);
-  if (ready) _thumbCache[key] = cv;
+function gameThumb(meta, w = 320, h = 180, opt = {}) {
+  const key = meta.id + w + 'x' + h + (opt.noTitle ? 'n' : ''); if (_thumbCache[key]) return _thumbCache[key];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.scale(w / 400, h / 225); w = 400; h = 225;
+  const im = typeof THUMB_IMG !== 'undefined' && THUMB_IMG[meta.id], ok = im && im.complete && im.naturalWidth;
+  // نص ونص: لون اللعبة يسار، واللقطة الحقيقية يمين بقصّة مايلة
+  const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, shade(meta.c1, 0.12)); bg.addColorStop(1, shade(meta.c1, -0.18)); c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  c.save(); c.globalAlpha = 0.08; c.fillStyle = '#fff'; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(30 + k * 37, 40 + (k % 3) * 70, 10 + (k % 3) * 8, 0, TAU); c.fill(); } c.restore();
+  const x0 = w * 0.36, x1 = w * 0.24;
+  c.save(); c.beginPath(); c.moveTo(x0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(x1, h); c.closePath(); c.clip();
+  if (ok) { const sw = w - x1, s = Math.max(sw / im.naturalWidth, h / im.naturalHeight) * 1.05, dw = im.naturalWidth * s, dh = im.naturalHeight * s; c.drawImage(im, x1 + (sw - dw) / 2, (h - dh) / 2, dw, dh); }
+  else { c.fillStyle = meta.c2; c.fillRect(0, 0, w, h); }
+  const sh = c.createLinearGradient(x1, 0, x1 + 60, 0); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = sh; c.fillRect(0, 0, w, h);
+  c.restore();
+  c.strokeStyle = meta.c2; c.lineWidth = 9; c.beginPath(); c.moveTo(x0 + 2, -5); c.lineTo(x1 + 2, h + 5); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x0 + 8, -5); c.lineTo(x1 + 8, h + 5); c.stroke();
+  const cx = w * 0.155;
+  if (opt.noTitle) { c.save(); c.translate(cx, h * 0.5); emo(c, meta.emoji, 0, 0, 96); c.restore(); }
+  else {
+    c.save(); c.translate(cx, h * 0.33); emo(c, meta.emoji, 0, 0, 78); c.restore();
+    const ttl = String(meta.title), words = ttl.split(' '), one = ttl.length <= 10, half = one ? words.length : Math.ceil(words.length / 2), l1 = words.slice(0, half).join(' '), l2 = words.slice(half).join(' ');
+    const T = (s, y, col) => { let sz = 27; c.font = sz + 'px ' + FONT; while (c.measureText(s).width > w * 0.3 && sz > 14) { sz--; c.font = sz + 'px ' + FONT; } c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = sz * 0.32; c.strokeStyle = '#120c33'; c.strokeText(s, cx, y + 2); c.strokeText(s, cx, y); c.fillStyle = col; c.fillText(s, cx, y); };
+    if (l2) { T(l1, h * 0.66, '#fff'); T(l2, h * 0.66 + 32, '#ffd23f'); } else T(l1, h * 0.7, '#fff');
+  }
+  if (ok) _thumbCache[key] = cv;
   return cv;
 }

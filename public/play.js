@@ -42,16 +42,34 @@
     };
   }
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
-  function input(d) { send({ t: 'in', d }); }
+  // قناة مباشرة جوال ↔ شاشة (WebRTC) لأقل تأخير بالتحكم؛ إذا ما زبطت منرجع للسيرفر
+  let rpc = null, dc = null, rpend = [], rice = [{ urls: 'stun:stun.l.google.com:19302' }];
+  function stopRTC() { try { rpc && rpc.close(); } catch {} rpc = null; dc = null; rpend = []; }
+  function startRTC() {
+    if (rpc || typeof RTCPeerConnection === 'undefined') return;
+    try {
+      const pc = (rpc = new RTCPeerConnection({ iceServers: rice }));
+      dc = pc.createDataChannel('in', { ordered: true });
+      pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'in', d: { rtc: { c: e.candidate } } }); };
+      pc.onconnectionstatechange = () => { if (rpc === pc && (pc.connectionState === 'failed' || pc.connectionState === 'closed')) stopRTC(); };
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => send({ t: 'in', d: { rtc: { sdp: pc.localDescription } } })).catch(stopRTC);
+    } catch { stopRTC(); }
+  }
+  async function onRTC(d) {
+    if (!rpc || !d) return;
+    try { if (d.sdp) { await rpc.setRemoteDescription(d.sdp); for (const c of rpend) { try { await rpc.addIceCandidate(c); } catch {} } rpend = []; } else if (d.c) { if (rpc.remoteDescription) await rpc.addIceCandidate(d.c); else rpend.push(d.c); } } catch {}
+  }
+  function input(d) { if (dc && dc.readyState === 'open') { try { dc.send(JSON.stringify(d)); return; } catch {} } send({ t: 'in', d }); }
 
   function onMsg(m) {
     switch (m.t) {
-      case 'joined': joined = true; overlay(false); if (!ui) render({ layout: 'info', title: TR('أهلاً ') + name + '!', text: TR('شوف الشاشة الكبيرة 👀') }); break;
+      case 'joined': joined = true; overlay(false); if (m.ice) rice = m.ice; stopRTC(); setTimeout(startRTC, 300); if (!ui) render({ layout: 'info', title: TR('أهلاً ') + name + '!', text: TR('شوف الشاشة الكبيرة 👀') }); break;
       case 'ui': applyMe(m); render(m); if (m.lang && (m.lang !== LANG || !play.sentLang)) { play.sentLang = 1; input({ lang: LANG }); } break;
       case 'vib': vib(m.p || 60); break;
       case 'pong': showPing(Date.now() - m.v); break;
       case 'hostwait': overlay(true, TR('الشاشة الكبيرة انقطعت… عم نستناها ترجع')); break;
-      case 'hostback': overlay(false); break;
+      case 'hostback': overlay(false); stopRTC(); setTimeout(startRTC, 800); break;
+      case 'rtc': onRTC(m.d); break;
       case 'hostgone': wantJoin = false; joined = false; overlay(false); joinScreen(TR('الشاشة سكّرت الغرفة. امسح الرمز الجديد.')); break;
       case 'err':
         wantJoin = false; joined = false; overlay(false);
@@ -127,9 +145,41 @@
     if (L === 'draw') return drawPad(u);
     if (L === 'select') return selectScreen(u);
     if (L === 'between') return between(u);
+    if (L === 'howto') return howto(u);
+    if (L === 'audience') return audienceScreen(u);
     return info(u);
   }
 
+  // شاشة «كيف بتنلعب» قبل كل لعبة: الهدف + التحكم برسمة متحركة
+  const DEMO = {
+    stick: `<div class="demo d-stick"><i class="pad"><b></b></i><i class="btnr">💥</i></div>`,
+    tap: `<div class="demo d-tap"><i class="big">👆</i></div>`,
+    lr: `<div class="demo d-lr"><i>◀</i><i>▶</i></div>`,
+    choice: `<div class="demo d-ch"><i style="background:#fd4545"></i><i style="background:#057acb"></i><i style="background:#ffdc30"></i><i style="background:#50d500"></i></div>`,
+    pick: `<div class="demo d-ch"><i style="background:#fd4545"></i><i style="background:#057acb"></i><i style="background:#ffdc30"></i><i style="background:#50d500"></i></div>`,
+    draw: `<div class="demo d-draw"><i>✏️</i></div>`,
+  };
+  // الجمهور: أزرار تشجيع، وتوقّع مين رح يربح
+  function audienceScreen(u) {
+    const votes = u.vote ? `<div class="avote">${u.vote.map((p) => `<button class="opt${u.voted === p.pid ? ' sel' : ''}" data-v="${esc(p.pid)}" style="background:${esc(p.color)}"><span>${esc(p.name)}</span></button>`).join('')}</div>` : '';
+    const reacts = `<div class="emg areact" style="grid-template-columns:repeat(3,1fr)">${(u.react || []).map((e, i) => `<button data-r="${i}">${esc(e)}</button>`).join('')}</div>`;
+    $app.innerHTML = topBar(tag('👥 ' + TR('جمهور') + (u.pts ? ' • ' + u.pts + ' ⭐' : ''))) + `
+      <div class="stage" style="flex-direction:column"><div class="sub" style="max-width:none;padding:6px 10px 0;font-weight:800">${esc(u.text || '')}</div>${votes || reacts}</div>`;
+    document.querySelectorAll('.avote [data-v]').forEach((b) => on(b, 'click', () => { input({ vote: b.dataset.v }); vib(30); document.querySelectorAll('.avote .opt').forEach((x) => x.classList.toggle('sel', x === b)); }));
+    document.querySelectorAll('.areact [data-r]').forEach((b) => on(b, 'pointerdown', (ev) => { ev.preventDefault(); input({ react: +b.dataset.r }); vib(15); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); }));
+  }
+  function howto(u) {
+    $app.innerHTML = topBar(tag(u.tag)) + `
+      <div class="stage howto"><div class="col" style="width:38%">${DEMO[u.ctrl] || DEMO.tap}<div class="ctrlname">${esc(u.ctrlTxt || '')}</div></div>
+        <div class="col grow" style="align-items:stretch;max-width:560px">
+          <div class="big" style="text-align:center">${esc(u.title || '')}</div>
+          <div class="hstep"><span>🎯</span><p>${esc(u.goal || '')}</p></div>
+          <div class="hstep"><span>🎮</span><p>${esc(u.how || '')}</p></div>
+          ${u.btn ? `<button class="btn green" id="ubtn" style="align-self:center">${esc(u.btn)}</button>` : `<div class="sub" style="opacity:.7">${esc(TR('المسؤول رح يبلّش اللعبة…'))}</div>`}
+        </div></div>`;
+    const b = document.getElementById('ubtn');
+    if (b) on(b, 'click', () => { input({ btn: 1 }); b.disabled = true; b.textContent = '👍'; });
+  }
   function info(u) {
     $app.innerHTML = topBar(tag(u.tag)) + `
       <div class="stage ${u.mood === 'good' ? 'good' : u.mood === 'bad' ? 'bad' : ''}">
@@ -149,11 +199,11 @@
   let lobTab = 'a';
   function lobby(u) {
     const taken = new Set(u.taken || []), av = me.av || { a: 0, hat: 0, face: 0, fit: 0 };
-    const tabs = [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')], ['face', '🕶️', TR('وجه')], ['fit', '👕', TR('لبس')]];
+    const tabs = USE_PETS ? (typeof PET_NOHAT !== 'undefined' ? [['a', '🙂', TR('شخصية')], ['color', '🎨', TR('لون')]] : [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')]]) : [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')], ['face', '🕶️', TR('وجه')], ['fit', '👕', TR('لبس')]];
     const L = { hat: HATS, face: FACES, fit: FITS };
     let grid = '', cols = 6;
     if (lobTab === 'color') grid = COLORS.map((c, i) => `<button data-k="color" data-v="${i}" class="${i === u.ci ? 'sel' : ''}" ${taken.has(i) ? 'disabled' : ''}><div class="sw" style="background:${c}"></div></button>`).join('');
-    else if (lobTab === 'a') grid = ANIMALS.map((_, i) => `<button data-k="a" data-v="${i}" class="${av.a === i ? 'sel' : ''}"><img src="${avSrc(Object.assign({}, av, { a: i }), me.color)}" alt=""></button>`).join('');
+    else if (lobTab === 'a') grid = Array.from({ length: nAnimals() }, (_, i) => i).map((i) => `<button data-k="a" data-v="${i}" class="${av.a === i ? 'sel' : ''}"><img src="${avSrc(Object.assign({}, av, { a: i }), me.color)}" alt=""></button>`).join('');
     else { cols = 5; grid = L[lobTab].map((_, i) => `<button data-k="${lobTab}" data-v="${i}" class="${av[lobTab] === i ? 'sel' : ''}">${i ? `<img src="${avSrc(Object.assign({}, av, { [lobTab]: i }), me.color)}" alt="">` : kic('cross', 26)}</button>`).join(''); }
     $app.innerHTML = topBar(u.vip ? tag(TR('👑 المسؤول')) : '') + `
       <div class="stage">
@@ -211,7 +261,9 @@
   // اختيار الألعاب (للمسؤول)
   let selS = { m: 'menu', n: 5, picks: [], f: -1, r: 0 };
   const thumbs = {};
+  let thumbsLoading = false;
   function thumbURL(i) {
+    if (typeof THUMB_IMG === 'undefined' && !thumbsLoading) { thumbsLoading = true; const sc = document.createElement('script'); sc.src = 'thumbs.js'; sc.onload = () => setTimeout(() => { for (const k in thumbs) delete thumbs[k]; for (const k in _thumbCache) delete _thumbCache[k]; if (ui) render(ui); }, 400); document.head.appendChild(sc); }
     if (thumbs[i]) return thumbs[i];
     try { return (thumbs[i] = gameThumb(GAME_META[i], 320, 180).toDataURL('image/jpeg', 0.8)); } catch (e) { return ''; }
   }

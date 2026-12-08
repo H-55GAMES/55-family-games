@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1d45">
+<title>دار 55 — شاشة تانية | Dar 55</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b1d45;color:#fff;font-family:"Baloo Bhaijaan 2","Segoe UI",Tahoma,"Noto Sans Arabic",system-ui,sans-serif;overflow:hidden}
+#join{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:radial-gradient(ellipse at 50% 0,#2f6fc4,#163a78 45%,#0b1d45)}
+h1{font-size:clamp(28px,6vw,52px);color:#ffdc30;text-shadow:0 4px 0 #1b2a57,0 -2px 0 #1b2a57,2px 0 0 #1b2a57,-2px 0 0 #1b2a57;line-height:1.1}
+.sub{font-size:clamp(15px,2.4vw,20px);opacity:.9;max-width:620px;line-height:1.6}
+input{font:inherit;font-size:36px;font-weight:800;letter-spacing:12px;text-align:center;direction:ltr;width:min(300px,80vw);padding:10px;border-radius:16px;border:4px solid #0b1d45;background:#f4f7ff;color:#1b2a57;outline:none}
+input:focus{box-shadow:0 0 0 4px #ffdc30}
+button{font:inherit;font-size:22px;font-weight:800;color:#fff;border:3px solid #0b1d45;border-radius:16px;padding:10px 34px 14px;background:linear-gradient(#5be01a 0 55%,#3fbb1b 55%);box-shadow:0 5px 0 #0b1d45;cursor:pointer;text-shadow:0 2px 0 rgba(20,70,0,.85)}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #0b1d45}
+.err{color:#ff9aa6;font-weight:800;min-height:1.4em}
+#view{position:fixed;inset:0;display:none;background:#000}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:22px;font-weight:800;text-align:center;padding:20px;background:rgba(11,29,69,.92)}
+.spin{width:50px;height:50px;border-radius:50%;border:6px solid rgba(255,255,255,.2);border-top-color:#ffdc30;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#hud{position:absolute;top:10px;left:10px;display:flex;gap:8px;align-items:center;transition:opacity .4s;direction:ltr}
+.pill{background:rgba(6,18,52,.78);border:2px solid #0b1d45;border-radius:14px;padding:4px 12px;font-size:14px;font-weight:800}
+#tap{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);cursor:pointer}
+.hide{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="join">
+  <h1 id="tTitle">شاشة تانية 📺</h1>
+  <div class="sub" id="tSub">شوف اللعبة على هالشاشة، والعب من جوالك. اكتب رمز الغرفة اللي على الشاشة الرئيسية.</div>
+  <input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+  <button id="go">شاهد ▶</button>
+  <div class="err" id="err"></div>
+</div>
+<div id="view">
+  <video id="v" autoplay playsinline muted></video>
+  <div id="hud"><span class="pill" id="lat">⏱ …</span><span class="pill" id="link"></span></div>
+  <button id="tap">🔊 اضغط لتشغيل الصوت وملء الشاشة</button>
+  <div id="msg"><div class="spin"></div><div id="msgT">عم نتصل بالشاشة الرئيسية…</div></div>
+</div>
+<script>
+'use strict';
+(() => {
+  const AR = (localStorage.getItem('lang55') || (navigator.language || '').slice(0, 2)) !== 'en';
+  const T = (ar, en) => (AR ? ar : en);
+  if (!AR) {
+    document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
+    document.getElementById('tTitle').textContent = 'Second screen 📺';
+    document.getElementById('tSub').textContent = 'Watch the game on this screen and play from your phone. Type the room code shown on the main screen.';
+    document.getElementById('go').textContent = 'Watch ▶';
+    document.getElementById('tap').textContent = '🔊 Tap for sound and full screen';
+    document.getElementById('msgT').textContent = 'Connecting to the main screen…';
+  }
+  const $ = (id) => document.getElementById(id);
+  const P = new URLSearchParams(location.search), LAT = P.has('lat');
+  let code = P.get('r') || '', ws = null, pc = null, ice = [{ urls: 'stun:stun.l.google.com:19302' }], pend = [], want = false, base = '';
+  $('code').value = code;
+  const msg = (t, spin = true) => { $('msg').style.display = t ? 'flex' : 'none'; $('msgT').textContent = t || ''; $('msg').querySelector('.spin').style.display = spin ? '' : 'none'; };
+  const send = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+  function start() {
+    code = $('code').value.replace(/\D/g, '').slice(0, 4);
+    if (code.length !== 4) { $('err').textContent = T('الرمز 4 أرقام', 'The code is 4 digits'); return; }
+    want = true; $('join').style.display = 'none'; $('view').style.display = 'block'; msg(T('عم نتصل بالشاشة الرئيسية…', 'Connecting to the main screen…'));
+    history.replaceState(null, '', '?r=' + code + (LAT ? '&lat' : ''));
+    connect();
+    try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  }
+  function connect() {
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+    ws.onopen = () => send({ t: 'watch', code });
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMsg(m); };
+    ws.onclose = () => { if (want) { msg(T('انقطع الاتصال، عم نرجع نتصل…', 'Connection lost, reconnecting…')); setTimeout(connect, 1500); } };
+  }
+  function back(err) { want = false; try { ws && ws.close(); } catch (e) {} closePC(); $('view').style.display = 'none'; $('join').style.display = 'flex'; $('err').textContent = err || ''; }
+  function onMsg(m) {
+    if (m.t === 'err') return back(m.e === 'full' ? T('في 8 شاشات متصلة، هاد الحد الأقصى', '8 screens are already connected (max)') : T('ما لقينا غرفة بهالرمز', 'No room with this code'));
+    if (m.t === 'watching') { if (m.ice) ice = m.ice; base = m.base || ''; $('link').textContent = '📱 ' + (base ? base.replace(/^https?:\/\//, '') : location.host) + '/play?r=' + code; msg(T('عم نستنى الصورة…', 'Waiting for the picture…')); }
+    else if (m.t === 'hostwait') msg(T('الشاشة الرئيسية مسكّرة… عم نستناها ترجع', 'The main screen is closed… waiting for it'));
+    else if (m.t === 'hostgone') back(T('الشاشة الرئيسية سكّرت الغرفة', 'The main screen closed the room'));
+    else if (m.t === 'sig') onSig(m.d);
+  }
+  function closePC() { if (pc) { try { pc.close(); } catch (e) {} pc = null; } pend = []; }
+  async function onSig(d) {
+    if (!d) return;
+    if (d.sdp && d.sdp.type === 'offer') {
+      closePC();
+      pc = new RTCPeerConnection({ iceServers: ice, bundlePolicy: 'max-bundle' });
+      pc.ontrack = (e) => {
+        try { e.receiver.playoutDelayHint = 0; } catch (x) {}
+        try { if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0; } catch (x) {}
+        const v = $('v'); if (v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => {}); }
+      };
+      pc.onicecandidate = (e) => { if (e.candidate) send({ t: 'sig', d: { c: e.candidate } }); };
+      pc.onconnectionstatechange = () => {
+        if (!pc) return; const s = pc.connectionState;
+        if (s === 'connected') msg(null);
+        else if (s === 'failed') msg(T('ما قدرنا نوصل للشاشة الرئيسية. جرّبوا نفس الشبكة أو شبكة تانية', 'Could not reach the main screen. Try another network'), false);
+      };
+      await pc.setRemoteDescription(d.sdp);
+      for (const c of pend) { try { await pc.addIceCandidate(c); } catch (e) {} } pend = [];
+      const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+      send({ t: 'sig', d: { sdp: pc.localDescription } });
+    } else if (d.c) {
+      if (pc && pc.remoteDescription) { try { await pc.addIceCandidate(d.c); } catch (e) {} } else pend.push(d.c);
+    }
+  }
+  // قياس التأخير: تقدير من إحصائيات الاتصال، أو قياس دقيق بوضع الاختبار (?lat)
+  const cvs = document.createElement('canvas'); cvs.width = 384; cvs.height = 24; const cx = cvs.getContext('2d', { willReadFrequently: true });
+  let latS = [];
+  function measure() {
+    const v = $('v'); if (!LAT || !v.videoWidth) return;
+    cx.drawImage(v, 0, 0, 384 * (v.videoWidth / 1280), 24 * (v.videoHeight / 720), 0, 0, 384, 24);
+    const d = cx.getImageData(0, 0, 384, 24).data; let t = 0;
+    for (let i = 0; i < 16; i++) { const o = (12 * 384 + i * 24 + 12) * 4; if (d[o] > 128) t |= 1 << i; }
+    const now = Date.now() & 0xffff; let dl = (now - t + 65536) % 65536; if (dl < 3000) { latS.push(dl); if (latS.length > 120) latS.shift(); }
+  }
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) { const loop = () => { measure(); $('v').requestVideoFrameCallback(loop); }; $('v').requestVideoFrameCallback(loop); }
+  setInterval(async () => {
+    if (!pc) return;
+    try {
+      const st = await pc.getStats(); let rtt = 0, jb = 0, fps = 0, dec = 0;
+      st.forEach((r) => {
+        if (r.type === 'candidate-pair' && r.nominated && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime * 1000;
+        if (r.type === 'inbound-rtp' && r.kind === 'video') { if (r.jitterBufferEmittedCount) jb = (r.jitterBufferDelay / r.jitterBufferEmittedCount) * 1000; fps = r.framesPerSecond || 0; if (r.framesDecoded) dec = (r.totalDecodeTime / r.framesDecoded) * 1000; }
+      });
+      let txt;
+      if (LAT && latS.length) { const s = [...latS].sort((a, b) => a - b); txt = '⏱ ' + s[s.length >> 1] + ' ms (' + T('مقاس', 'measured') + ')'; window.__lat = s[s.length >> 1]; }
+      else { const est = Math.round(rtt / 2 + jb + dec + 1000 / Math.max(30, fps || 60) * 2); txt = '⏱ ~' + est + ' ms'; }
+      $('lat').textContent = txt + (fps ? ' · ' + Math.round(fps) + ' fps' : '');
+      window.__stats = { rtt, jb, fps, dec };
+    } catch (e) {}
+  }, 1000);
+  // الشريط فوق بيختفي لحاله، وبيرجع إذا حرّكت الماوس
+  let hideT = null; const showHud = () => { $('hud').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => $('hud').classList.add('hide'), 6000); };
+  addEventListener('mousemove', showHud); addEventListener('touchstart', showHud, { passive: true }); showHud();
+  $('tap').onclick = () => { const v = $('v'); v.muted = false; v.play().catch(() => {}); $('tap').style.display = 'none'; const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); };
+  $('go').onclick = start; $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') start(); });
+  if (code.length === 4) start(); else $('code').focus();
+})();
+</script>
+</body>
+</html>

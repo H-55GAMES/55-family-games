@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /tv
+Disallow: /host.html
+Disallow: /play
+Disallow: /play.html
+Disallow: /watch
+Disallow: /watch.html
+
+Sitemap: https://dar55.com/sitemap.xml

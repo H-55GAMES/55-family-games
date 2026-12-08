@@ -19,7 +19,7 @@ const Stop10 = {
   input(p, d) { if (d.tap && this.ph === 'run' && this.pr[p.pid] == null && this.t > 0.3) { this.pr[p.pid] = this.t; sfx('tap'); } },
   bot(p) { if (this.ph !== 'run' || this.pr[p.pid] != null) return; const ai = p.ai; if (ai.r !== this.r) { ai.r = this.r; ai.at = 10 + (Math.random() + Math.random() + Math.random() - 1.5) * 1.4; } if (this.t >= ai.at) this.input(p, { tap: 1 }); },
   draw(c) {
-    txt(c, TR('الجولة ') + (this.r + 1) + TR(' من ') + this.R, 480, 30, 18, 'rgba(255,255,255,.7)', 'center', null);
+    txt(hudC(c), TR('الجولة ') + (this.r + 1) + TR(' من ') + this.R, 480, 30, 18, 'rgba(255,255,255,.7)', 'center', null);
     circle(c, 480, 200, 120, 'rgba(0,0,0,.35)'); circle(c, 480, 192, 120, '#1f2937'); c.lineWidth = 10; c.strokeStyle = '#f59e0b'; c.beginPath(); c.arc(480, 192, 112, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.t / 10)); c.stroke();
     const show = this.ph === 'show' || this.t < 3;
     txt(c, show ? (this.ph === 'show' ? '10.00' : this.t.toFixed(1)) : '?', 480, 196, show ? 70 : 96, show ? '#fff' : '#f59e0b', 'center', null);
@@ -110,7 +110,7 @@ const Hurdles = {
   bot(p) { const r = this.rs.find((q) => q.p === p); if (!r || r.done || r.z > 0) return; const next = this.hs.find((h) => h > r.d); if (next == null) return; const ai = p.ai; if (ai.h !== next) { ai.h = next; ai.at = Math.random() < 0.12 ? rand(5, 25) : rand(30, 110); } if (next - r.d < ai.at) this.input(p, { tap: 1 }); },
   draw(c) {
     const { lh, y0 } = this;
-    drawLayer(c, 'hurdles-bg' + this.rs.length, (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); scene(b, 'fall', 160, 'rgba(30,10,60,.35)'); for (let i = 0; i < this.rs.length; i++) { const y = y0 + i * lh; texFill(b, 't_dirt', 30, y + lh - 14, 900, 14, 0, 28); b.fillStyle = 'rgba(255,255,255,.08)'; b.fillRect(30, y + lh - 15, 900, 2); } });
+    drawLayer(c, 'hurdles-bg' + this.rs.length, (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); scene(b, 'fall', 160, 'rgba(30,10,60,.35)'); for (let i = 0; i < this.rs.length; i++) { const y = y0 + i * lh; texFill(b, 'pf_dirt', 30, y + lh - 14, 900, 14, 0, 28); b.fillStyle = 'rgba(255,255,255,.08)'; b.fillRect(30, y + lh - 15, 900, 2); } });
     this.rs.forEach((r, i) => {
       const y = y0 + i * lh, gy = y + lh - 10, px = 170;
       c.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.09)'; c.fillRect(30, y, 900, lh);
@@ -146,7 +146,7 @@ const ColorTap = {
   },
   bot(p) { if (this.ph !== 'go' || this.got[p.pid]) return; const ai = p.ai; if (ai.r !== this.r) { ai.r = this.r; ai.at = rand(0.35, 0.9); } if (this.t > ai.at) this.input(p, { c: Math.random() < 0.88 ? this.tg : randi(0, 3) }); },
   draw(c) {
-    txt(c, (this.r + 1) + ' / ' + this.R, 480, 30, 18, 'rgba(255,255,255,.7)', 'center', null);
+    txt(hudC(c), (this.r + 1) + ' / ' + this.R, 480, 30, 18, 'rgba(255,255,255,.7)', 'center', null);
     if (this.ph !== 'wait') { const s = this.ph === 'go' ? back(this.t * 5) : 1; c.save(); c.translate(480, 230); c.scale(s, s); circle(c, 0, 8, 130, 'rgba(0,0,0,.3)'); circle(c, 0, 0, 130, shade(CH_COLORS[this.tg], -0.4)); shapeIcon(c, this.tg, 0, 0, 80, CH_COLORS[this.tg]); c.restore(); }
     else { txt(c, '…', 480, 230, 90, 'rgba(255,255,255,.4)', 'center', null); }
     playersRow(c, this, 460, (p, x, y) => { const g = this.got[p.pid]; blob(c, x, y, 18, p.color, { name: p.name, nameSize: 13, bot: p.bot, happy: g > 0, dead: g < 0 }); if (g) ptsPop(c, x, y + 33, g, g > 0 ? '#3ee08f' : '#ff4d6d'); txt(c, this.sc[p.pid], x, y + 52, 12, 'rgba(255,255,255,.55)', 'center', null); });
@@ -168,13 +168,12 @@ const Tug = {
   bot(p) { const ai = p.ai; if (!ai.rate) ai.rate = rand(4.8, 6.8); ai.acc = (ai.acc || 0) + (1 / 60) * ai.rate; while (ai.acc >= 1) { ai.acc -= 1; this.input(p, { tap: 1 }); } },
   draw(c) {
     const mx = 480 + clamp(this.pos, -1, 1) * 300;
-    drawLayer(c, 'tug-bg', (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); scene(b, 'grass', 170); for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, 404, 48, 48); texFill(b, 't_dirt', 0, 426, W, H, 0, 48); });
-    c.fillStyle = 'rgba(255,77,109,.15)'; c.fillRect(0, 60, 180, 320); c.fillStyle = 'rgba(77,171,255,.15)'; c.fillRect(780, 60, 180, 320);
-    c.strokeStyle = '#fff'; c.setLineDash([10, 8]); c.lineWidth = 3; c.beginPath(); c.moveTo(480, 120); c.lineTo(480, 380); c.stroke(); c.setLineDash([]);
+    drawLayer(c, 'tug-bg', (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); if (scene(b, 'grass', 170, null, 392) !== 'll') { for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, 376, 48, 48); texFill(b, 'pf_dirt', 0, 399, W, H, 0, 48); } });
+    c.strokeStyle = '#fff'; c.setLineDash([10, 8]); c.lineWidth = 3; c.beginPath(); c.moveTo(480, 120); c.lineTo(480, 352); c.stroke(); c.setLineDash([]);
     c.strokeStyle = '#d6a76a'; c.lineWidth = 10; c.beginPath(); c.moveTo(40, 300); c.lineTo(920, 300); c.stroke(); c.strokeStyle = '#8b5a2b'; c.lineWidth = 2; for (let x = 40; x < 920; x += 16) { c.beginPath(); c.moveTo(x, 296); c.lineTo(x + 8, 304); c.stroke(); }
     c.fillStyle = '#ef4444'; c.fillRect(mx - 6, 270, 12, 60);
     [0, 1].forEach((tm) => { const mem = this.ps.filter((p) => this.team[p.pid] === tm); mem.forEach((p, i) => { const x = tm === 0 ? mx - 90 - i * 70 : mx + 90 + i * 70, lean = (this.pull[p.pid] || 0) * 10 * (tm === 0 ? -1 : 1); blob(c, x + lean, 330, 22, p.color, { name: p.name, nameSize: 13, lx: tm === 0 ? 1 : -1, bot: p.bot, sy: 1 - (this.pull[p.pid] || 0) * 0.1 }); }); });
-    panel(c, 380, 8, 200, 50, 25, 'rgba(0,0,0,.5)'); txt(c, Math.max(0, Math.ceil(30 - this.t)), 480, 33, 24, '#fff', 'center', null);
+    panel(hudC(c), 380, 8, 200, 50, 25, 'rgba(0,0,0,.5)'); txt(hudC(c), Math.max(0, Math.ceil(30 - this.t)), 480, 33, 24, '#fff', 'center', null);
     if (this.win >= 0) txt(c, this.win === 2 ? TR('تعادل!') : this.win === 0 ? TR('الأحمر ربح!') : TR('الأزرق ربح!'), 480, 180, 60, this.win === 2 ? '#fff' : TEAM_COL[this.win], 'center', '#1a0f33');
   },
 };
@@ -200,7 +199,7 @@ const Memory = makeChoiceGame({
       const up = showAll || this.open[i] || (this.cur && (i === this.A || (this.ph === 'reveal' && i === this.B)));
       const hl = this.cur && this.ph !== 'memo' && (i === this.A || (this.ph === 'reveal' && i === this.B));
       rrect(c, x, y + 5, w, h, 14); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill();
-      rrect(c, x, y, w, h, 14); c.fillStyle = up ? '#fff' : '#7c3aed'; c.fill();
+      if (!up && gOK()) { g9(c, 'btn_Blue', x, y, w, h + 6, (h + 6) / 145); rrect(c, x, y, w, h, 14); } else { rrect(c, x, y, w, h, 14); c.fillStyle = up ? '#fff' : '#7c3aed'; c.fill(); }
       if (hl) { c.lineWidth = 6; c.strokeStyle = '#ffd23f'; c.stroke(); }
       if (up) emo(c, this.cards[i], x + w / 2, y + h / 2, 62); else { txt(c, '?', x + w / 2, y + h / 2, 44, 'rgba(255,255,255,.35)', 'center', null); txt(c, i + 1, x + 14, y + 14, 12, 'rgba(255,255,255,.4)', 'center', null); }
     }
@@ -264,6 +263,15 @@ const Shells = makeChoiceGame({
     const sl = this.ph === 'memo' ? this.slots(q, this.t) : this.slots(q, 1e9);
     const lift = this.ph === 'memo' ? (this.t < 1.6 ? Math.min(1, this.t * 3) * (this.t > 1.2 ? (1.6 - this.t) / 0.4 : 1) : 0) : this.ph === 'reveal' ? 1 : 0;
     const gap = 200, x0 = 480 - ((q.n - 1) * gap) / 2;
+    { // طاولة خشب
+      const L = x0 - 150, R = x0 + (q.n - 1) * gap + 150, T = 262, B = 410;
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(480, B + 50, (R - L) / 2 + 10, 12, 0, 0, TAU); c.fill();
+      for (const lx of [L + 40, R - 40]) { c.fillStyle = '#7a4a24'; c.fillRect(lx - 11, B + 20, 22, 30); }
+      c.fillStyle = '#a8662f'; c.beginPath(); c.moveTo(L + 30, T); c.lineTo(R - 30, T); c.lineTo(R, B); c.lineTo(L, B); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(90,45,15,.35)'; c.lineWidth = 2; for (let k = 1; k < 4; k++) { const yy = T + ((B - T) * k) / 4, ins = 30 * (1 - k / 4); c.beginPath(); c.moveTo(L + ins, yy); c.lineTo(R - ins, yy); c.stroke(); }
+      rrect(c, L - 6, B, R - L + 12, 24, 8); c.fillStyle = '#8b5228'; c.fill();
+      c.fillStyle = '#f4ead2'; c.beginPath(); c.moveTo(L + 120, T + 8); c.lineTo(R - 120, T + 8); c.lineTo(R - 100, B - 8); c.lineTo(L + 100, B - 8); c.closePath(); c.fill();
+    }
     sl.forEach(([pos, dy], cup) => {
       const x = x0 + pos * gap, y = 280 + dy * 50; const up = cup === q.ball ? lift * 70 : this.ph === 'reveal' ? 0 : 0;
       if (cup === q.ball && lift > 0) { circle(c, x, 320, 20, '#f8fafc'); circle(c, x - 6, 314, 6, 'rgba(0,0,0,.1)'); }
@@ -299,7 +307,7 @@ const Pattern = makeChoiceGame({
     const x = 480 + ((n - 1) / 2) * sz; rrect(c, x - sz * 0.45, 150 - sz * 0.45, sz * 0.9, sz * 0.9, 14); c.fillStyle = 'rgba(255,210,63,.2)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#ffd23f'; c.stroke();
     if (this.ph === 'reveal') emo(c, q.ans, x, 150, sz * 0.78); else txt(c, '?', x, 152, sz * 0.6, '#ffd23f', 'center', null);
     this.timer(c, 230);
-    if (this.ph !== 'ready') { for (let i = 0; i < 4; i++) { const bx = i % 2 ? 490 : 150, by = i < 2 ? 260 : 350, rev = this.ph === 'reveal'; c.globalAlpha = rev && i !== q.ci ? 0.28 : 1; rrect(c, bx, by, 320, 78, 18); c.fillStyle = CH_COLORS[i]; c.fill(); shapeIcon(c, i, bx + 290, by + 39, 13, 'rgba(255,255,255,.85)'); emo(c, q.opts[i], bx + 160, by + 39, 50); c.globalAlpha = 1; } }
+    if (this.ph !== 'ready') { for (let i = 0; i < 4; i++) { const bx = i % 2 ? 490 : 150, by = i < 2 ? 260 : 350, rev = this.ph === 'reveal'; c.globalAlpha = rev && i !== q.ci ? 0.28 : 1; chBox(c, i, bx, by, 320, 78, 18, false); shapeIcon(c, i, bx + 290, by + 39, 13, 'rgba(255,255,255,.85)'); emo(c, q.opts[i], bx + 160, by + 39, 50); c.globalAlpha = 1; } }
     this.footer(c);
   },
 });
@@ -323,7 +331,7 @@ const Shadow = makeChoiceGame({
     circle(c, 480, 160, 120, 'rgba(255,255,255,.85)');
     if (this.ph === 'reveal') emo(c, q.ans, 480, 160, 150); else { const s = silhouette(q.ans, 150); c.drawImage(s, 480 - s.width / 2, 160 - s.height / 2); }
     this.timer(c, 292);
-    for (let i = 0; i < 4; i++) { const bx = 120 + i * 185, by = 314, rev = this.ph === 'reveal'; c.globalAlpha = rev && i !== q.ci ? 0.28 : 1; rrect(c, bx, by, 165, 100, 18); c.fillStyle = CH_COLORS[i]; c.fill(); shapeIcon(c, i, bx + 145, by + 20, 11, 'rgba(255,255,255,.85)'); emo(c, q.opts[i], bx + 82, by + 52, 58); c.globalAlpha = 1; }
+    for (let i = 0; i < 4; i++) { const bx = 120 + i * 185, by = 314, rev = this.ph === 'reveal'; c.globalAlpha = rev && i !== q.ci ? 0.28 : 1; chBox(c, i, bx, by, 165, 100, 18, false); shapeIcon(c, i, bx + 145, by + 20, 11, 'rgba(255,255,255,.85)'); emo(c, q.opts[i], bx + 82, by + 52, 58); c.globalAlpha = 1; }
     this.footer(c);
   },
 });
@@ -418,8 +426,8 @@ const Maze = {
     if (!best) { p.in.x = p.in.y = 0; return; } const cx = this.ox + (best[0] + 0.5) * this.ts, cy = this.oy + (best[1] + 0.5) * this.ts; const dx = cx - b.x, dy = cy - b.y, l = Math.hypot(dx, dy) || 1; p.in.x = (dx / l) * 0.85; p.in.y = (dy / l) * 0.85;
   },
   draw(c) {
-    const { ts, ox, oy } = this; c.fillStyle = '#e0e7ff'; c.fillRect(ox, oy, this.TW * ts, this.TH * ts);
-    for (let y = 0; y < this.TH; y++) for (let x = 0; x < this.TW; x++) if (this.g[y * this.TW + x]) { c.fillStyle = '#4c1d95'; c.fillRect(ox + x * ts, oy + y * ts, ts + 0.5, ts + 0.5); }
+    const { ts, ox, oy } = this; c.fillStyle = USE_GUI ? '#f1e3b8' : '#e0e7ff'; c.fillRect(ox, oy, this.TW * ts, this.TH * ts);
+    for (let y = 0; y < this.TH; y++) for (let x = 0; x < this.TW; x++) if (this.g[y * this.TW + x]) { c.fillStyle = USE_GUI ? '#3f7d36' : '#4c1d95'; c.fillRect(ox + x * ts, oy + y * ts, ts + 0.5, ts + 0.5); if (USE_GUI && (y === 0 || !this.g[(y - 1) * this.TW + x])) { c.fillStyle = '#5c9c45'; c.fillRect(ox + x * ts, oy + y * ts, ts + 0.5, ts * 0.35); } }
     emo(c, '⭐', ox + (this.goal[0] + 0.5) * ts, oy + (this.goal[1] + 0.5) * ts, ts * 1.1);
     for (const b of this.bs) blob(c, b.x, b.y, b.r * 1.3, b.p.color, { noShadow: true, lx: clamp(b.p.in.x || 0, -1, 1), walk: b.done ? 0 : Math.hypot(b.p.in.x || 0, b.p.in.y || 0), alpha: b.done ? 0.5 : 1, happy: !!b.done });
     this.bs.forEach((b, i) => { const x = 70 + i * 110; blob(c, x - 22, 31, 10, b.p.color, { noShadow: true }); txt(c, b.done ? '⭐' : b.p.name, x + 14, 31, 13, '#fff'); });
@@ -524,8 +532,8 @@ const Chairs = {
     for (const ch of this.chairs) { const [x, y] = this.cpos(ch); rrect(c, x - 18, y - 30, 36, 18, 6); c.fillStyle = '#92400e'; c.fill(); rrect(c, x - 20, y - 10, 40, 14, 6); c.fillStyle = ch.b ? shade(ch.b.p.color, -0.2) : '#b45309'; c.fill(); c.fillStyle = '#78350f'; c.fillRect(x - 17, y + 4, 4, 14); c.fillRect(x + 13, y + 4, 4, 14); }
     drawBodies(c, this.bs);
     if (this.ph === 'music') { for (let i = 0; i < 3; i++) emo(c, i % 2 ? '🎵' : '🎶', 380 + i * 100, 40 + Math.sin(this.t * 4 + i) * 8, 30); }
-    else if (this.ph === 'stop') txt(c, TR('اقعدوا!!'), 480, 40, 40, '#ef4444', 'center', '#fff');
-    txt(c, aliveText(this.bs.filter((b) => b.alive).length), 110, 32, 17, '#ffd23f');
+    else if (this.ph === 'stop') txt(hudC(c), TR('اقعدوا!!'), 480, 40, 40, '#ef4444', 'center', '#fff');
+    txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 110, 32, 17, '#ffd23f');
   },
 };
 
@@ -709,7 +717,7 @@ const Balance = {
     const vis = this.bs.filter((b) => b.alive).sort((a, q) => a.h - q.h);
     for (const b of vis) { const [x, y] = this.pos(b); c.save(); c.translate(x, y); c.rotate(this.th); blob(c, 0, 0, b.r, b.p.color, { lx: clamp(b.v / 400, -1, 1), walk: b.on || b.h > 0 ? 0 : Math.abs(b.v) / 220, name: b.p.name, bot: b.p.bot, noShadow: true }); c.restore(); }
     rrect(c, 380, 14, 200, 36, 18); c.fillStyle = 'rgba(14,6,40,.55)'; c.fill();
-    txt(c, aliveText(this.bs.filter((b) => b.alive).length), 480, 32, 17, '#fff', 'center', null);
+    txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 480, 32, 17, '#fff', 'center', null);
     const tilt = this.th / 0.55; rrect(c, 330, 58, 300, 10, 5); c.fillStyle = 'rgba(0,0,0,.35)'; c.fill(); circle(c, 480 + tilt * 145, 63, 9, Math.abs(tilt) > 0.6 ? '#f2545b' : '#6cc644');
   },
 };
@@ -745,7 +753,7 @@ const Stack = {
   },
   bot(p) { const s = this.st.find((q) => q.p === p); if (!s || s.done) return; const top = s.blocks[s.blocks.length - 1], ai = p.ai; if (ai.n !== s.blocks.length) { ai.n = s.blocks.length; ai.err = rand(-1, 1) * (3 + s.blocks.length * 0.9); } if (Math.abs(s.cur.x - (top.x + ai.err)) < 3 + s.sp * 0.012) this.input(p, { tap: 1 }); },
   draw(c) {
-    drawLayer(c, 'stack-bg', (b) => { const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1e3a8a'); g.addColorStop(1, '#7dd3fc'); b.fillStyle = g; b.fillRect(0, 0, W, H); if (scene(b, 'castles', 100, 'rgba(30,58,138,.25)')) return; for (let i = 0; i < 6; i++) { b.globalAlpha = 0.6; const x = 80 + i * 160, y = 90 + (i % 3) * 60; circle(b, x, y, 22, '#fff'); circle(b, x + 24, y - 8, 26, '#fff'); circle(b, x + 50, y, 20, '#fff'); } b.globalAlpha = 1; b.fillStyle = '#365314'; b.fillRect(0, 500, W, 40); b.fillStyle = '#4d7c0f'; b.fillRect(0, 500, W, 6); });
+    drawLayer(c, 'stack-bg', (b) => { const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1e3a8a'); g.addColorStop(1, '#7dd3fc'); b.fillStyle = g; b.fillRect(0, 0, W, H); if (scene(b, 'castles', 100, 'rgba(30,58,138,.25)', 505)) return; for (let i = 0; i < 6; i++) { b.globalAlpha = 0.6; const x = 80 + i * 160, y = 90 + (i % 3) * 60; circle(b, x, y, 22, '#fff'); circle(b, x + 24, y - 8, 26, '#fff'); circle(b, x + 50, y, 20, '#fff'); } b.globalAlpha = 1; b.fillStyle = '#365314'; b.fillRect(0, 500, W, 40); b.fillStyle = '#4d7c0f'; b.fillRect(0, 500, W, 6); });
     const BH = this.BH, gy = 500;
     for (const s of this.st) {
       const cx = this.x0 + this.cw * (s.i + 0.5);
@@ -874,7 +882,7 @@ const Bombs = {
         b.fillStyle = (x + y) % 2 ? '#5aa646' : '#64b34f'; b.fillRect(X, Y, TS, TS); if (sprOK) { texFill(b, 't_grass', X, Y, TS, TS, 0, TS, (x + y) % 2 ? 0.08 : 0); }
         if (v === 1) { b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(X + 3, Y + 6, TS - 4, TS - 4); b.fillStyle = '#6b7280'; rrect(b, X + 1, Y + 1, TS - 2, TS - 2, 6); b.fill(); b.fillStyle = '#9ca3af'; rrect(b, X + 4, Y + 3, TS - 8, TS * 0.45, 5); b.fill(); b.fillStyle = '#4b5563'; b.fillRect(X + 1, Y + TS - 7, TS - 2, 6); }
       }
-      for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) if (this.g[y * this.C + x] === 1 && sprOK) { const X = this.ox + x * TS, Y = this.oy + y * TS; b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(X + 3, Y + 6, TS - 4, TS - 4); texFill(b, 't_stone', X + 1, Y + 1, TS - 2, TS - 2, 6, TS - 2); edgeShade(b, X + 1, Y + 1, TS - 2, TS - 2, 6, 0.3); }
+      for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) if (this.g[y * this.C + x] === 1 && sprOK) { const X = this.ox + x * TS, Y = this.oy + y * TS; if (USE_LL && LLP.img) { const n = ['Stone_Gray1_01', 'Stone_Gray1_04', 'Stone_Gray2_01', 'Stone_Gray2_04'][(x * 3 + y * 5) % 4], r = LL_PROPS[n]; b.fillStyle = 'rgba(0,0,0,.28)'; b.beginPath(); b.ellipse(X + TS / 2, Y + TS * 0.82, TS * 0.48, TS * 0.2, 0, 0, TAU); b.fill(); llProp(b, n, X + TS / 2, Y + TS * 0.95, (TS * 1.12) / (r[2] / LL_PROP_SC)); continue; } b.fillStyle = 'rgba(0,0,0,.3)'; b.fillRect(X + 3, Y + 6, TS - 4, TS - 4); texFill(b, 't_stone', X + 1, Y + 1, TS - 2, TS - 2, 6, TS - 2); edgeShade(b, X + 1, Y + 1, TS - 2, TS - 2, 6, 0.3); }
       grain(b, this.ox, this.oy, this.C * TS, this.R * TS, 400, 'rgba(20,60,20,.18)', 4);
     });
     for (let y = 0; y < this.R; y++) for (let x = 0; x < this.C; x++) if (this.g[y * this.C + x] === 2) {
@@ -895,8 +903,8 @@ const Bombs = {
     }
     for (const f of this.flames) { const x = this.cx(f.tx), y = this.cy(f.ty), k = f.t / 0.5, s = TS * (0.55 + 0.45 * k); c.globalAlpha = Math.min(1, k * 1.6); rrect(c, x - s / 2, y - s / 2, s, s, s * 0.35); c.fillStyle = '#f97316'; c.fill(); rrect(c, x - s * 0.32, y - s * 0.32, s * 0.64, s * 0.64, s * 0.25); c.fillStyle = '#fde047'; c.fill(); c.globalAlpha = 1; }
     drawBodies(c, this.bs);
-    rrect(c, 390, 12, 180, 38, 19); c.fillStyle = 'rgba(14,6,40,.6)'; c.fill(); txt(c, aliveText(this.bs.filter((b) => b.alive).length), 480, 31, 17, '#fff', 'center', null);
-    { const left = Math.ceil(this.SH - this.t); rrect(c, 40, 12, 110, 38, 19); c.fillStyle = left > 0 ? 'rgba(14,6,40,.6)' : 'rgba(185,28,28,' + (0.6 + 0.3 * Math.sin(this.t * 8)) + ')'; c.fill(); txt(c, left > 0 ? '🪨 ' + left : '🪨 ⚠️', 95, 31, 17, '#fff', 'center', null); }
+    { const h = hudC(c); rrect(h, 390, 12, 180, 38, 19); h.fillStyle = 'rgba(14,6,40,.6)'; h.fill(); } txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 480, 31, 17, '#fff', 'center', null);
+    { const left = Math.ceil(this.SH - this.t); rrect(c, 40, 12, 110, 38, 19); c.fillStyle = left > 0 ? 'rgba(14,6,40,.6)' : 'rgba(185,28,28,' + (0.6 + 0.3 * Math.sin(this.t * 8)) + ')'; c.fill(); txt(hudC(c), left > 0 ? '🪨 ' + left : '🪨 ⚠️', 95, 31, 17, '#fff', 'center', null); }
     this.bs.forEach((b, i) => { if (!b.alive) return; const x = 30 + (i % 2) * 0 + 10, y = 100 + i * 52; blob(c, 40, y, 12, b.p.color, { noShadow: true, still: true }); txt(c, '🔥' + b.range, 72, y - 8, 12, '#fff', 'center', null); txt(c, '💣' + b.cap, 72, y + 10, 12, '#fff', 'center', null); });
   },
 };
@@ -905,7 +913,7 @@ const Bombs = {
 const IMPL = {
   sumo: Sumo, meteor: Meteors, stars: Stars, race: Race, react: React, math: Quiz, draw: Draw, simon: Simon, count: Count, odd: Odd,
   soccer: Soccer, bumper: Bumper, golf: Golf, koth: Koth, potato: Potato, floor: Floor, balloons: Balloons, snake: Snake, monster: Monster, fishing: Fishing, skate: Skate, basket: Basket,
-  stop10: Stop10, darts: Darts, gauge: Gauge, hurdles: Hurdles, colortap: ColorTap, tug: Tug,
+  stop10: Stop10, gauge: Gauge, colortap: ColorTap, tug: Tug,
   memory: Memory, missing: Missing, shells: Shells, pattern: Pattern, shadow: Shadow, sizes: Sizes, maze: Maze, puzzle: Puzzle,
   artist: Artist, chairs: Chairs, liar: Liar, cake: Cake, balance: Balance, stack: Stack, bombs: Bombs,
 };
