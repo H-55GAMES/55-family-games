@@ -180,7 +180,7 @@ function openSelect() {
 function applySel(d) {
   const m = ['menu', 'rand', 'pick'].includes(d.m) ? d.m : 'menu';
   const n = [5, 10, 15, 20, 30, 999].includes(d.n) ? d.n : 5;
-  const picks = Array.isArray(d.picks) ? d.picks.map((x) => x | 0).filter((x) => x >= 0 && x < GAMES.length).slice(0, 30) : [];
+  const picks = Array.isArray(d.picks) ? d.picks.map((x) => x | 0).filter((x) => x >= 0 && x < GAMES.length).slice(0, GAMES.length) : [];
   const f = (d.f | 0) >= 0 && (d.f | 0) < GAMES.length ? d.f | 0 : -1;
   if (m === 'rand' && (sel.m !== 'rand' || sel.n !== n || sel.r !== (d.r | 0))) { randList = buildRandom(n); randAt = T; sfx('whoosh'); }
   if (m === 'pick' && picks.length > sel.picks.length) sfx('coin');
@@ -903,7 +903,7 @@ function drawLib(focus, picks, y0, alpha, zones) {
     if (alpha < 1 && row > 0) return;
     const x = W / 2 + tw / 2 - (col + 1) * cw - col * gap, y = y0 + row * (chh + gap);
     const f = zones ? tvFocusId === 'g' + i && T - tvKeyT < 12 : i === focus, cnt = picks.filter((q) => q === i).length;
-    if (zones) tvZone('g' + i, x, y, cw, chh, () => { sel.f = i; const j = sel.picks.indexOf(i); if (j >= 0) sel.picks.splice(j, 1); else if (sel.picks.length < 30) { sel.picks.push(i); sfx('coin'); } }, 14);
+    if (zones) tvZone('g' + i, x, y, cw, chh, () => { sel.f = i; const j = sel.picks.indexOf(i); if (j >= 0) sel.picks.splice(j, 1); else if (sel.picks.length < GAMES.length) { sel.picks.push(i); sfx('coin'); } }, 14);
     const s = f ? 1.07 + Math.sin(T * 6) * 0.02 : 1;
     ctx.save(); ctx.translate(x + cw / 2, y + chh / 2); ctx.scale(s, s); ctx.translate(-cw / 2, -chh / 2);
     rrect(ctx, 0, 4, cw, chh, rad); ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fill();
