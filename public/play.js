@@ -143,6 +143,7 @@
     if (L === 'choice') return choice(u);
     if (L === 'pick') return pickGrid(u);
     if (L === 'draw') return drawPad(u);
+    if (L === 'write') return writePad(u);
     if (L === 'select') return selectScreen(u);
     if (L === 'between') return between(u);
     if (L === 'howto') return howto(u);
@@ -158,6 +159,7 @@
     choice: `<div class="demo d-ch"><i style="background:#fd4545"></i><i style="background:#057acb"></i><i style="background:#ffdc30"></i><i style="background:#50d500"></i></div>`,
     pick: `<div class="demo d-ch"><i style="background:#fd4545"></i><i style="background:#057acb"></i><i style="background:#ffdc30"></i><i style="background:#50d500"></i></div>`,
     draw: `<div class="demo d-draw"><i>✏️</i></div>`,
+    write: `<div class="demo d-draw"><i>⌨️</i></div>`,
   };
   // الجمهور: أزرار تشجيع، وتوقّع مين رح يربح
   function audienceScreen(u) {
@@ -195,6 +197,20 @@
     if (b) on(b, 'click', () => { input({ btn: 1 }); b.disabled = true; b.textContent = '👍'; });
   }
 
+  // كتابة جواب (لعبة الأجوبة المضحكة)
+  function writePad(u) {
+    $app.innerHTML = topBar(tag(u.title)) + `
+      <div class="stage" style="flex-direction:column;align-items:stretch;gap:10px;padding:10px 16px">
+        <div class="sub" style="font-size:17px;font-weight:800;text-align:center;line-height:1.35">${esc(u.prompt || '')}</div>
+        <textarea id="wtxt" maxlength="${Number(u.max) || 60}" rows="2" placeholder="${esc(u.ph || TR('اكتب جوابك هون…'))}" style="width:100%;font:inherit;font-size:20px;padding:12px;border-radius:14px;border:3px solid #1b2a57;resize:none;direction:auto;user-select:text;-webkit-user-select:text;background:#fff;color:#1b2a57"></textarea>
+        <div class="row" style="justify-content:center;gap:10px">${(u.ideas || []).map((t, i) => `<button class="btn sm grey" data-idea="${i}">💡</button>`).slice(0, 1).join('')}<button class="btn green" id="wsend">${TR('إرسال ✉️')}</button></div>
+      </div>`;
+    const ta = document.getElementById('wtxt'), bt = document.getElementById('wsend');
+    try { ta.focus(); } catch (e) {}
+    document.querySelectorAll('[data-idea]').forEach((b) => on(b, 'click', () => { const L = u.ideas || []; ta.value = L[(Math.random() * L.length) | 0] || ''; vib(10); }));
+    on(bt, 'click', () => { const v = (ta.value || '').trim().slice(0, Number(u.max) || 60); if (!v) { vib([30, 30, 30]); ta.focus(); return; } input({ txt: v }); vib(25); bt.disabled = true; ta.disabled = true; bt.textContent = '👍'; });
+  }
+
   // اللوبي: تصميم الشخصية (حيوان، لون، قبعة، وجه، لبس)
   let lobTab = 'a';
   function lobby(u) {
@@ -210,6 +226,8 @@
         <div class="col" style="width:36%;gap:6px">
           ${avatar(Math.min(170, innerHeight * 0.42), 'bob')}
           <div class="sub" style="font-size:14px;line-height:1.3">${esc(u.text || '')}</div>
+          ${u.teams ? `<button class="btn sm ${u.team === 1 ? 'blue' : 'red'}" id="tswap">${esc(u.teamName || '')} ⇄</button>` : ''}
+          ${u.vip ? `<div class="row"><button class="btn sm ${u.teams ? 'green' : 'grey'}" id="tmode">${u.teams ? TR('🔴🔵 فرق') : TR('👤 فردي')}</button>${u.teams ? `<button class="btn sm purple" id="tshuf">🔀</button>` : ''}</div>` : ''}
           ${u.vip ? `<div class="row"><button class="btn sm grey" id="bminus" ${u.bots ? '' : 'disabled'}>${kic('minus', 16)}🤖</button><span style="font-weight:800;align-self:center">${Number(u.bots) || 0} 🤖</span><button class="btn sm grey" id="bplus" ${u.free ? '' : 'disabled'}>${kic('plus', 16)}🤖</button></div>
           <button class="btn green" id="pickg">${kic('gamepad', 22)} ${TR('اختيار الألعاب')}</button>` : `<button class="btn sm purple" id="poke">${TR('👋 سلّم عالكل')}</button>`}
         </div>
@@ -228,6 +246,9 @@
       lobby(u); const pk = document.querySelector('.pick'); if (pk) pk.scrollTop = sc;
     }));
     on(document.getElementById('poke'), 'click', () => { input({ poke: 1 }); vib(20); });
+    on(document.getElementById('tswap'), 'click', () => { input({ team: 1 }); vib(20); });
+    on(document.getElementById('tmode'), 'click', () => { input({ teams: 1 }); vib(20); });
+    on(document.getElementById('tshuf'), 'click', () => { input({ shuffleTeams: 1 }); vib(20); });
     on(document.getElementById('pickg'), 'click', () => { input({ pickGames: 1 }); vib(30); });
     on(document.getElementById('bplus'), 'click', () => { input({ bot: 1 }); vib(15); });
     on(document.getElementById('bminus'), 'click', () => { input({ bot: -1 }); vib(15); });
@@ -376,7 +397,7 @@
     const held = { l: new Set(), r: new Set() };
     const upd = () => { const x = (held.r.size ? 1 : 0) - (held.l.size ? 1 : 0); bl.classList.toggle('on', held.l.size > 0); br.classList.toggle('on', held.r.size > 0); input({ x }); };
     [[bl, 'l'], [br, 'r']].forEach(([el, k]) => {
-      on(el, 'pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} held[k].add(e.pointerId); vib(10); upd(); });
+      on(el, 'pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} held[k].add(e.pointerId); vib(10); const x = (held.r.size ? 1 : 0) - (held.l.size ? 1 : 0); bl.classList.toggle('on', held.l.size > 0); br.classList.toggle('on', held.r.size > 0); input({ x, lrt: k, both: held.l.size > 0 && held.r.size > 0 ? 1 : 0 }); });
       const end = (e) => { if (held[k].delete(e.pointerId)) upd(); };
       on(el, 'pointerup', end); on(el, 'pointercancel', end);
     });

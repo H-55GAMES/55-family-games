@@ -33,6 +33,7 @@ function collide(a, b) {
   a.x -= nx * ov * (mb / (ma + mb)); a.y -= ny * ov * (mb / (ma + mb));
   b.x += nx * ov * (ma / (ma + mb)); b.y += ny * ov * (ma / (ma + mb));
   const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (rv < -330 && typeof hitFx === 'function') { const now = performance.now(); if (!(a._imp > now - 250) && !(b._imp > now - 250)) { a._imp = b._imp = now; hitFx(a.x + nx * a.r, a.y + ny * a.r, Math.min(70, 26 + -rv * 0.05)); } }
   if (rv < 0) {
     const j = (-(1 + 0.8) * rv) / (1 / ma + 1 / mb);
     a.vx -= (j * nx) / ma; a.vy -= (j * ny) / ma; b.vx += (j * nx) / mb; b.vy += (j * ny) / mb;
@@ -282,34 +283,50 @@ const Stars = {
 
 // ============ 4) سباق الأصابع ============
 const Race = {
-  id: 'race', title: TR('سباق الأصابع'), color: '#1f9e62', controls: 'tap', label: TR('اضغط بسرعة!'), counter: true,
-  desc: TR('كل ضغطة على جوالك بتقدّم شخصيتك خطوة لقدّام. أول واحد بيوصل لخط النهاية بيربح! (مسموح إصبعين 😉)'),
-  hint: TR('اضغط على الزر الكبير بأسرع ما يمكن!'),
+  id: 'race', title: TR('سباق الأصابع'), color: '#1f9e62', controls: 'lr', label: TR('يمين، يسار!'), counter: true,
+  desc: TR('اركض بإصبعين: اضغط يمين، بعدين يسار، يمين، يسار… كل ضغطة صح بتقدّمك خطوة. إذا ضغطت نفس الزر مرتين ورا بعض، أو الزرّين سوا، بتوقع ثانية وبعدين بتكمّل. أول واحد بيوصل بيربح!'),
+  hint: TR('يمين ← يسار ← يمين ← يسار… لا تضغط نفس الزر مرتين!'),
   init(ps) {
-    this.t = 0; this.GOAL = 70; this.endAt = null; this.fin = 0;
+    this.t = 0; this.GOAL = 46; this.endAt = null; this.fin = 0;
     const top = 78, bot = 512; this.lh = Math.min(82, (bot - top) / ps.length); this.y0 = top + (bot - top - this.lh * ps.length) / 2;
-    this.rs = ps.map((p, i) => ({ p, taps: 0, disp: 0, hop: 0, done: 0, place: 0, i }));
+    this.rs = ps.map((p, i) => ({ p, taps: 0, disp: 0, hop: 0, done: 0, place: 0, i, last: 0, down: 0, foot: 0 }));
     this.SX = 880; this.FX = 110;
   },
-  input(p, d) {
-    if (!d.tap) return; const r = this.rs.find((q) => q.p === p); if (!r || r.done) return;
-    r.taps++; r.hop = 1; sfx('tap');
+  step(r, side, both) {
+    if (r.done || r.down > 0) return;
+    if (both || side === r.last) { // غلطة: وقعة لثانية
+      r.down = 1; r.last = 0; r.hop = 0; sfx('wrong'); vibe(r.p, [150, 60, 150]); const y = this.y0 + r.i * this.lh + this.lh / 2; puff(this.SX - r.disp * (this.SX - this.FX), y + 10, 30, 0.5); return;
+    }
+    r.last = side; r.taps++; r.hop = 1; r.foot = side; sfx('tap');
     if (r.taps >= this.GOAL) {
       r.done = this.t; r.place = ++this.fin; sfx('ding');
-      burst(this.FX, this.y0 + r.i * this.lh + this.lh / 2, COLORS, 18, 260, 0.8, 6); vibe(p, [80, 50, 80]);
-      setUI(p, { layout: 'info', title: r.place === 1 ? TR('وصلت الأول! 🏁') : TR('وصلت! 🏁'), text: TR('المركز ') + ORD[r.place - 1], mood: r.place === 1 ? 'good' : null, avatar: true });
+      burst(this.FX, this.y0 + r.i * this.lh + this.lh / 2, COLORS, 18, 260, 0.8, 6); vibe(r.p, [80, 50, 80]);
+      setUI(r.p, { layout: 'info', title: r.place === 1 ? TR('وصلت الأول! 🏁') : TR('وصلت! 🏁'), text: TR('المركز ') + ORD[r.place - 1], mood: r.place === 1 ? 'good' : null, avatar: true });
     }
+  },
+  input(p, d) {
+    const r = this.rs.find((q) => q.p === p); if (!r) return;
+    if (d.lrt === 'l' || d.lrt === 'r') this.step(r, d.lrt === 'l' ? -1 : 1, !!d.both);
+    else if (d.tap) this.step(r, r.last === 1 ? -1 : 1, false);
   },
   update(dt) {
     this.t += dt;
-    for (const r of this.rs) { r.disp = lerp(r.disp, Math.min(1, r.taps / this.GOAL), Math.min(1, dt * 10)); r.hop = Math.max(0, r.hop - dt * 6); }
-    if (this.rs.every((r) => r.done || !r.p.online) || this.t > 30) {
+    for (const r of this.rs) { r.disp = lerp(r.disp, Math.min(1, r.taps / this.GOAL), Math.min(1, dt * 10)); r.hop = Math.max(0, r.hop - dt * 6); r.down = Math.max(0, r.down - dt); }
+    if (this.rs.every((r) => r.done || !r.p.online) || this.t > 40) {
       if (endSoon(this, 1.2)) { this.over = true; this.ranking = rankBy(this.rs.map((r) => r.p), (p) => { const r = this.rs.find((q) => q.p === p); return r.done ? 1e6 - r.done : r.taps; }); }
     }
   },
   draw(c) {
     const { lh, y0, SX, FX } = this;
-    drawLayer(c, 'race-bg' + this.rs.length, (b) => { b.fillStyle = '#1e1b4b'; b.fillRect(0, 0, W, H); texFill(b, 't_grass', 0, 0, W, H, 0, 56, 0.25); texFill(b, 'g_sand', 40, y0, 880, lh * this.rs.length, 10, 44); edgeShade(b, 40, y0, 880, lh * this.rs.length, 10, 0.3); for (let i = 1; i < this.rs.length; i++) { b.fillStyle = 'rgba(255,255,255,.7)'; for (let x = 50; x < 910; x += 34) b.fillRect(x, y0 + i * lh - 1.5, 18, 3); } });
+    drawLayer(c, 'race-bg' + this.rs.length, (b) => { const n = this.rs.length, T0 = { x: 40, y: y0, w: 880, h: lh * n };
+      llGround(b, 'forest', 41, 0, 0, W, H); llBorder(b, 'forest', (x, yy) => yy > y0 - 50 && yy < y0 + lh * n + 40, 17, 0.9);
+      flFrame(b, T0, 10, 'stone', 10);
+      flNoINK(() => { const R = llRng(5); flClip(b, T0, 10);
+        b.fillStyle = '#d6553b'; b.fillRect(T0.x, T0.y, T0.w, T0.h); flSpeckle(b, T0, ['rgba(120,30,20,.35)', 'rgba(255,170,140,.3)'], 1600, R, 1.8);
+        for (let i = 0; i < n; i++) { const g = b.createLinearGradient(0, y0 + i * lh, 0, y0 + (i + 1) * lh); g.addColorStop(0, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(0,0,0,.08)'); b.fillStyle = g; b.fillRect(T0.x, y0 + i * lh, T0.w, lh);
+          b.fillStyle = 'rgba(255,255,255,.85)'; b.fillRect(T0.x, y0 + i * lh - 1.5, T0.w, 3); b.font = 'bold ' + Math.min(26, lh * 0.5) + 'px sans-serif'; b.fillStyle = 'rgba(255,255,255,.35)'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText(String(i + 1), T0.x + T0.w - 70, y0 + i * lh + lh / 2); }
+        b.restore(); flInnerShadow(b, T0, 10, 20, 0.3); });
+    });
     this.rs.forEach((r, i) => {
       const y = y0 + i * lh;
       c.fillStyle = i % 2 ? 'rgba(0,0,0,.04)' : 'rgba(255,255,255,.06)'; c.fillRect(40, y, 880, lh);
@@ -317,11 +334,13 @@ const Race = {
       for (let yy = 0; yy * sq < lh; yy++) for (let xx = 0; xx < 2; xx++) { c.fillStyle = (xx + yy) % 2 ? '#fff' : '#222'; c.fillRect(FX - sq + xx * sq, y + yy * sq, sq, Math.min(sq, lh - yy * sq)); }
       c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(SX + 18, y + 4, 3, lh - 8);
       const rr = Math.min(22, lh * 0.32); const x = SX - r.disp * (SX - FX);
-      blob(c, x, y + lh / 2 + rr * 0.15 - Math.sin(r.hop * Math.PI) * rr * 0.5, rr, r.p.color, { lx: -1, ly: 0, sy: 1 + r.hop * 0.12, happy: !!r.done, noShadow: lh < 50 });
+      if (r.down > 0) { blob(c, x, y + lh / 2 + rr * 0.3, rr, r.p.color, { lx: -1, dead: true, noShadow: lh < 50 }); const t = performance.now() / 200; for (let k = 0; k < 3; k++) { const a = t + k * 2.09; emo(c, '⭐', x + Math.cos(a) * rr, y + lh / 2 - rr * 1.2 + Math.sin(a) * rr * 0.3, rr * 0.5); } }
+      else blob(c, x, y + lh / 2 + rr * 0.15 - Math.sin(r.hop * Math.PI) * rr * 0.5, rr, r.p.color, { lx: -1, ly: 0, sy: 1 + r.hop * 0.12, happy: !!r.done, walk: r.hop > 0 ? 1 : 0, noShadow: lh < 50 });
+      if (!r.done && r.down <= 0) { const nx = r.last === 1 ? '◀' : '▶'; txt(c, nx, x - rr - 16, y + lh / 2, Math.min(18, lh * 0.32), 'rgba(255,255,255,.8)', 'center', null); }
       txt(c, r.p.name, x, y + lh / 2 - rr - 10, Math.min(15, lh * 0.28), '#fff');
       if (r.place) { circle(c, 70, y + lh / 2, Math.min(16, lh * 0.3), r.place === 1 ? '#ffd23f' : '#fff'); txt(c, r.place, 70, y + lh / 2 + 1, Math.min(18, lh * 0.33), '#2a1660', 'center', null); }
     });
-    txt(hudC(c), TR('اضغط اضغط اضغط! 👆'), 480, 36, 24, '#fff');
+    txt(hudC(c), TR('يمين، يسار، يمين، يسار! 👈👉'), 480, 36, 24, '#fff');
   },
 };
 
@@ -501,9 +520,9 @@ Stars.bot = function (p, dt) {
   if (ai.tg) { steer(p, ai.tg.x, ai.tg.y, me.x, me.y, 0.3); if (Math.hypot(ai.tg.x - me.x, ai.tg.y - me.y) > 200 && me.cd <= 0 && Math.random() < dt * 0.8) p.in.a = 1; }
 };
 Race.bot = function (p, dt) {
-  const ai = p.ai; if (!ai.rate) ai.rate = rand(5.2, 7.6);
+  const ai = p.ai, r = this.rs.find((q) => q.p === p); if (!r || r.down > 0) return; if (!ai.rate) ai.rate = rand(4, 5.8);
   ai.acc = (ai.acc || 0) + dt * ai.rate * rand(0.6, 1.4);
-  while (ai.acc >= 1) { ai.acc -= 1; this.input(p, { tap: 1 }); }
+  while (ai.acc >= 1) { ai.acc -= 1; const side = Math.random() < 0.035 ? r.last || 1 : r.last === 1 ? -1 : 1; this.input(p, { lrt: side < 0 ? 'l' : 'r' }); }
 };
 React.bot = function (p, dt) {
   const ai = p.ai;

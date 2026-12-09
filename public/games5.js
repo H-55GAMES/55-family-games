@@ -260,7 +260,10 @@ const Rope = {
   draw(c) {
     drawLayer(c, 'rope-bg', (b) => {
       const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d3b6e'); g.addColorStop(1, '#0b1730'); b.fillStyle = g; b.fillRect(0, 0, W, H);
+      const R = llRng(12);
+      for (let i = 0; i < 9; i++) { const x = R() * W, w = 50 + R() * 70, top = 260 + R() * 200, g2 = b.createLinearGradient(0, top, 0, H); g2.addColorStop(0, 'rgba(70,90,140,.55)'); g2.addColorStop(1, 'rgba(10,20,45,.9)'); b.fillStyle = g2; b.beginPath(); b.moveTo(x - w / 2, H); b.lineTo(x - w * 0.3, top + 20); b.lineTo(x - w * 0.1, top); b.lineTo(x + w * 0.25, top + 12); b.lineTo(x + w / 2, H); b.closePath(); b.fill(); }
       for (let i = 0; i < 60; i++) { b.fillStyle = 'rgba(255,255,255,' + (0.03 + (i % 5) * 0.015) + ')'; b.beginPath(); b.ellipse((i * 137) % W, (i * 89) % H, 40 + (i % 4) * 16, 8 + (i % 3) * 3, 0, 0, TAU); b.fill(); }
+      const fg = b.createLinearGradient(0, H * 0.55, 0, H); fg.addColorStop(0, 'rgba(160,190,255,0)'); fg.addColorStop(1, 'rgba(160,190,255,.18)'); b.fillStyle = fg; b.fillRect(0, 0, W, H);
     });
     const cy = this.camY, o = INK_ON;
     c.save(); c.translate(0, -cy);
@@ -274,7 +277,8 @@ const Rope = {
       if (!t.s) continue; let x = RP_X + t.c * RP_TS, y = -t.k * RP_RH + t.r * RP_TS;
       if (t.s === 2) { const amp = t.ct < 0.5 ? 3.5 : 1.6; x += Math.sin(this.t * 60 + t.c) * amp; y += Math.cos(this.t * 50 + t.r) * amp * 0.6; }
       if (t.grow > 0) { const k2 = 1 - t.grow / 0.45; c.save(); c.translate(x + RP_TS / 2, y + RP_TS / 2 + (1 - k2) * 20); c.scale(0.4 + 0.6 * k2, 0.4 + 0.6 * k2); c.globalAlpha = k2; c.translate(-x - RP_TS / 2, -y - RP_TS / 2); }
-      rrect(c, x + 2, y + 2, RP_TS - 4, RP_TS - 4, 8); c.fillStyle = t.s === 2 ? (t.ct < 0.4 ? '#d98a6a' : '#e6c79a') : (t.c + t.r) % 2 ? '#d9cbb0' : '#cfc0a2'; c.fill();
+      rrect(c, x + 2, y + 2, RP_TS - 4, RP_TS - 4, 8); c.fillStyle = t.s === 2 ? (t.ct < 0.4 ? '#d98a6a' : '#e6c79a') : (t.c * 7 + t.r * 3) % 3 === 0 ? '#c9bfa8' : (t.c + t.r) % 2 ? '#d9cbb0' : '#cfc0a2'; c.fill();
+      if (t.s === 1 && (t.c * 13 + t.r * 7 + t.k) % 5 === 0) { const o = INK_ON; INK_ON = false; circle(c, x + 10, y + RP_TS - 12, 6, 'rgba(110,160,70,.55)'); circle(c, x + 17, y + RP_TS - 9, 4, 'rgba(130,180,80,.5)'); INK_ON = o; }
       rrect(c, x + 7, y + 6, RP_TS - 18, 7, 3); c.fillStyle = 'rgba(255,255,255,.35)'; c.fill();
       if (t.s === 2) { c.strokeStyle = '#5a3a1c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 12, y + 10); c.lineTo(x + 26, y + 26); c.lineTo(x + 20, y + 40); c.moveTo(x + 26, y + 26); c.lineTo(x + 42, y + 30); if (t.ct < 0.6) { c.moveTo(x + 26, y + 26); c.lineTo(x + 34, y + 10); c.moveTo(x + 20, y + 40); c.lineTo(x + 40, y + 46); } c.stroke(); }
       if (t.grow > 0) { c.restore(); c.globalAlpha = 1; }
@@ -419,9 +423,15 @@ const Park = {
     drawLayer(c, 'park', (b) => {
       llGround(b, 'forest', 23, 0, 0, W, H);
       rrect(b, A.x - 8, A.y - 8, A.w + 16, A.h + 16, 26); b.fillStyle = '#f4ead2'; b.fill();
-      rrect(b, A.x, A.y, A.w, A.h, 20); b.fillStyle = '#5b6170'; b.fill(); texFill(b, 't_stone', A.x, A.y, A.w, A.h, 20, 56, 0.55);
+      rrect(b, A.x, A.y, A.w, A.h, 20); b.fillStyle = '#545a68'; b.fill();
+      flNoINK(() => { const R = llRng(23); flClip(b, A, 20); flBlotches(b, A, ['rgba(70,75,88,1)', 'rgba(100,106,120,1)'], 20, R, 50, 140, 0.5); flSpeckle(b, A, ['rgba(255,255,255,.18)', 'rgba(0,0,0,.25)'], 2200, R, 1.8); flCracks(b, A, 14, R, 'rgba(20,22,30,.45)');
+        for (let i = 0; i < 6; i++) { const x = A.x + 40 + R() * (A.w - 80), y = A.y + 40 + R() * (A.h - 80); b.fillStyle = 'rgba(15,15,25,.3)'; b.beginPath(); b.ellipse(x, y, 18 + R() * 16, 9 + R() * 8, R(), 0, TAU); b.fill(); }
+        circle(b, A.x + 120, A.y + A.h / 2, 20, '#3d424f'); circle(b, A.x + 120, A.y + A.h / 2, 16, '#686e7d'); b.strokeStyle = '#3d424f'; b.lineWidth = 2; for (let k = -2; k <= 2; k++) { b.beginPath(); b.moveTo(A.x + 106, A.y + A.h / 2 + k * 5); b.lineTo(A.x + 134, A.y + A.h / 2 + k * 5); b.stroke(); }
+        b.fillStyle = 'rgba(255,255,255,.5)'; for (const [x, y, d] of [[A.x + A.w - 130, A.y + A.h / 2, 1], [A.x + A.w / 2, A.y + 120, -1]]) { b.save(); b.translate(x, y); b.rotate(d > 0 ? Math.PI / 2 : 0); b.fillRect(-5, -6, 10, 26); b.beginPath(); b.moveTo(-14, -6); b.lineTo(14, -6); b.lineTo(0, -24); b.closePath(); b.fill(); b.restore(); }
+        b.restore(); flInnerShadow(b, A, 20, 28, 0.4); });
       b.setLineDash([22, 16]); b.strokeStyle = 'rgba(255,255,255,.45)'; b.lineWidth = 4; rrect(b, I.x - 70, I.y - 62, I.w + 140, I.h + 124, 40); b.stroke(); b.setLineDash([]);
-      rrect(b, I.x, I.y, I.w, I.h, 30); b.fillStyle = '#7cc95a'; b.fill();
+      rrect(b, I.x - 6, I.y - 4, I.w + 12, I.h + 12, 34); b.fillStyle = '#c9ccd4'; b.fill(); rrect(b, I.x - 6, I.y - 6, I.w + 12, I.h + 10, 34); b.fillStyle = '#e6e8ee'; b.fill();
+      rrect(b, I.x, I.y, I.w, I.h, 30); b.fillStyle = '#7cc95a'; b.fill(); flNoINK(() => flTufts(b, { x: I.x + 10, y: I.y + 8, w: I.w - 20, h: I.h - 14 }, 16, llRng(3)));
       llProp(b, 'Bush_Yellow_Green_01', I.x + 60, I.y + 58, 0.4); llProp(b, 'Tree_Green_01', I.x + I.w / 2, I.y + 60, 0.38); llProp(b, 'Bush_Yellow_Green_03', I.x + I.w - 60, I.y + 58, 0.4);
     });
     const blink = ((this.t * 8) | 0) % 2;
@@ -578,9 +588,16 @@ const Arrows = {
     const A = this.A;
     drawLayer(c, 'arrows', (b) => {
       llGround(b, 'forest', 31, 0, 0, W, H);
-      rrect(b, A.x - 8, A.y - 8, A.w + 16, A.h + 16, 30); b.fillStyle = '#f4ead2'; b.fill();
-      rrect(b, A.x, A.y, A.w, A.h, 24); b.fillStyle = '#e3c07a'; b.fill(); for (let i = 0; i < 40; i++) { b.fillStyle = 'rgba(160,110,50,.12)'; b.beginPath(); b.ellipse(A.x + ((i * 173) % A.w), A.y + ((i * 97) % A.h), 26, 9, 0, 0, TAU); b.fill(); }
-      b.strokeStyle = 'rgba(255,255,255,.35)'; b.lineWidth = 4; b.beginPath(); b.arc(480, 295, 120, 0, TAU); b.stroke(); b.beginPath(); b.arc(480, 295, 60, 0, TAU); b.stroke();
+      flFrame(b, A, 24, 'wood', 16);
+      flNoINK(() => { const R = llRng(31); flClip(b, A, 24);
+        b.fillStyle = '#e6c483'; b.fillRect(A.x, A.y, A.w, A.h);
+        flBlotches(b, A, ['rgba(214,170,98,1)', 'rgba(240,214,160,1)', 'rgba(200,150,80,1)'], 26, R, 40, 130, 0.5);
+        flSpeckle(b, A, ['rgba(150,100,45,.35)', 'rgba(255,255,255,.35)'], 900, R, 2.2);
+        // آثار أقدام وحوافر
+        for (let i = 0; i < 40; i++) { const x = A.x + R() * A.w, y = A.y + R() * A.h, a = R() * TAU; b.fillStyle = 'rgba(150,100,45,.22)'; b.beginPath(); b.ellipse(x, y, 5, 3, a, 0, TAU); b.fill(); b.beginPath(); b.ellipse(x + Math.cos(a + 1.6) * 9, y + Math.sin(a + 1.6) * 9, 5, 3, a, 0, TAU); b.fill(); }
+        // هدف مرسوم بالنص
+        for (const [r, c2] of [[118, 'rgba(255,255,255,.35)'], [96, 'rgba(220,60,60,.28)'], [70, 'rgba(255,255,255,.35)'], [44, 'rgba(220,60,60,.3)'], [18, 'rgba(255,215,64,.55)']]) { b.fillStyle = c2; b.beginPath(); b.arc(480, 295, r, 0, TAU); b.fill(); }
+        b.restore(); flInnerShadow(b, A, 24, 30, 0.35); flSheen(b, A, 0.1); });
     });
     drawRocks(c, this.obs);
     for (const r of this.ar) this.drawArrow(c, r.x, r.y, r.a);
@@ -639,8 +656,10 @@ const Paint = {
       llGround(b, 'forest', 41, 0, 0, W, H);
       rrect(b, PT_X - 10, PT_Y - 10, PT_C * PT_S + 20, PT_R * PT_S + 20, 22); b.fillStyle = '#f4ead2'; b.fill();
     });
+    drawLayer(c, 'paint-base', (b) => { flNoINK(() => { const PA = { x: PT_X, y: PT_Y, w: PT_C * PT_S, h: PT_R * PT_S }; flTiles(b, PA, PT_S, '#f7f8fb', '#e9edf4', llRng(2), { grout: '#c9ced9', bevel: 2, rad: 5, vary: 0.03 });
+      const R = llRng(8); for (let i = 0; i < 14; i++) { const x = PT_X + R() * PA.w, y = PT_Y + R() * PA.h; b.fillStyle = ['rgba(255,77,109,.08)', 'rgba(59,130,246,.08)', 'rgba(250,204,21,.1)', 'rgba(34,197,94,.08)'][i % 4]; for (let k = 0; k < 5; k++) circle(b, x + (R() - 0.5) * 30, y + (R() - 0.5) * 30, 6 + R() * 10, b.fillStyle); } }); });
     const o = INK_ON; INK_ON = false;
-    for (let y = 0; y < PT_R; y++) for (let x = 0; x < PT_C; x++) { const v = this.g[y * PT_C + x], X = PT_X + x * PT_S, Y = PT_Y + y * PT_S; c.fillStyle = v < 0 ? ((x + y) % 2 ? '#ffffff' : '#eef1f6') : shade(this.ps[v].color, (x + y) % 2 ? 0 : -0.08); c.fillRect(X, Y, PT_S + 0.5, PT_S + 0.5); }
+    for (let y = 0; y < PT_R; y++) for (let x = 0; x < PT_C; x++) { const v = this.g[y * PT_C + x]; if (v < 0) continue; const X = PT_X + x * PT_S, Y = PT_Y + y * PT_S, col = this.ps[v].color; rrect(c, X + 1.5, Y + 1.5, PT_S - 3, PT_S - 3, 6); c.fillStyle = shade(col, (x + y) % 2 ? 0.04 : -0.06); c.fill(); rrect(c, X + 4, Y + 4, PT_S - 10, 5, 3); c.fillStyle = 'rgba(255,255,255,.3)'; c.fill(); }
     INK_ON = o;
     c.lineWidth = 4; c.strokeStyle = '#3b2a1a'; c.strokeRect(PT_X, PT_Y, PT_C * PT_S, PT_R * PT_S);
     for (const s of this.splats) { if (s.t >= 1) { c.globalAlpha = Math.max(0, 1 - (s.t - 1) * 2.5); circle(c, s.tx, s.ty, 70 + (s.t - 1) * 60, s.col); c.globalAlpha = 1; continue; } const x = lerp(s.x, s.tx, s.t), y = lerp(s.y, s.ty, s.t) - Math.sin(s.t * Math.PI) * 70; emo(c, '🪣', x, y, 30); }
@@ -653,4 +672,3 @@ const Paint = {
 };
 
 Object.assign(IMPL, { hide: Hide, rope: Rope, park: Park, highway: Highway, arrows: Arrows, paint: Paint });
-const GAMES = GAME_META.map((m) => Object.assign(IMPL[m.id], { title: m.title, meta: m, color: m.c1 }));

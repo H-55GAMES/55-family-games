@@ -392,8 +392,8 @@ const Puzzle = makeChoiceGame({
 // ============ المتاهة ============
 const Maze = {
   id: 'maze', controls: 'stick', label: '🌀',
-  desc: TR('متاهة كبيرة والكل بيبلّش من نفس المكان. أول واحد بيوصل للنجمة ⭐ بيربح! حرّك بالعصا ودوّر عالطريق.'),
-  hint: TR('حرّك بالعصا ولاقي طريقك للنجمة'),
+  desc: TR('متاهة كبيرة والكل بيبلّش من نفس المكان. أول واحد بيوصل للباب 🚪 وبيطلع بيربح! حرّك بالعصا ودوّر عالطريق.'),
+  hint: TR('حرّك بالعصا ولاقي طريقك للباب 🚪'),
   init(ps) {
     this.t = 0; this.ps = ps; this.endAt = null; this.fin = 0; const cw = 13, chh = 7; this.TW = cw * 2 + 1; this.TH = chh * 2 + 1;
     this.ts = Math.floor(Math.min(880 / this.TW, 446 / this.TH)); this.ox = Math.round(480 - (this.TW * this.ts) / 2); this.oy = Math.round(72 + (446 - this.TH * this.ts) / 2);
@@ -426,11 +426,29 @@ const Maze = {
     if (!best) { p.in.x = p.in.y = 0; return; } const cx = this.ox + (best[0] + 0.5) * this.ts, cy = this.oy + (best[1] + 0.5) * this.ts; const dx = cx - b.x, dy = cy - b.y, l = Math.hypot(dx, dy) || 1; p.in.x = (dx / l) * 0.85; p.in.y = (dy / l) * 0.85;
   },
   draw(c) {
-    const { ts, ox, oy } = this; c.fillStyle = USE_GUI ? '#f1e3b8' : '#e0e7ff'; c.fillRect(ox, oy, this.TW * ts, this.TH * ts);
-    for (let y = 0; y < this.TH; y++) for (let x = 0; x < this.TW; x++) if (this.g[y * this.TW + x]) { c.fillStyle = USE_GUI ? '#3f7d36' : '#4c1d95'; c.fillRect(ox + x * ts, oy + y * ts, ts + 0.5, ts + 0.5); if (USE_GUI && (y === 0 || !this.g[(y - 1) * this.TW + x])) { c.fillStyle = '#5c9c45'; c.fillRect(ox + x * ts, oy + y * ts, ts + 0.5, ts * 0.35); } }
-    emo(c, '⭐', ox + (this.goal[0] + 0.5) * ts, oy + (this.goal[1] + 0.5) * ts, ts * 1.1);
+    const { ts, ox, oy } = this, TW = this.TW, TH = this.TH, G = this.g;
+    if (this._g !== G) { this._g = G; this._mk = 'maze-' + ((Math.random() * 1e9) | 0); }
+    drawLayer(c, this._mk, (b) => { const MA = { x: ox, y: oy, w: TW * ts, h: TH * ts }, R = llRng(7);
+      llGround(b, 'forest', 71, 0, 0, W, H); flFrame(b, MA, 6, 'stone', 10);
+      flNoINK(() => { b.fillStyle = '#e8d6a6'; b.fillRect(MA.x, MA.y, MA.w, MA.h);
+        for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (!G[y * TW + x]) { rrect(b, ox + x * ts + 1, oy + y * ts + 1, ts - 2, ts - 2, 3); b.fillStyle = shade('#e3cf98', (R() - 0.5) * 0.12); b.fill(); }
+        // ظل الحيطان على الممر
+        b.fillStyle = 'rgba(40,60,20,.28)'; for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (G[y * TW + x] && y + 1 < TH && !G[(y + 1) * TW + x]) b.fillRect(ox + x * ts, oy + (y + 1) * ts, ts + 0.5, ts * 0.35);
+        for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) if (G[y * TW + x]) { const X = ox + x * ts, Y = oy + y * ts; b.fillStyle = '#2f6a2b'; b.fillRect(X, Y, ts + 0.5, ts + 0.5); b.fillStyle = '#4c9a3f'; b.fillRect(X, Y - ts * 0.18, ts + 0.5, ts * 0.85);
+          for (let k = 0; k < 2; k++) circle(b, X + R() * ts, Y - ts * 0.1 + R() * ts * 0.6, ts * (0.14 + R() * 0.1), R() < 0.5 ? '#6cc25a' : '#3f8a3a'); }
+      }); });
+    { // باب الخروج بالحيط اليمين
+      const dx = ox + (this.TW - 1) * ts + ts / 2, dy = oy + (this.goal[1] + 1) * ts, dw = ts * 1.5, dh = ts * 2.1, op = Math.min(1, this.fin * 0.5 + 0.15 + Math.sin(this.t * 3) * 0.05), o = INK_ON;
+      const gl = c.createRadialGradient(dx, dy - dh / 2, 4, dx, dy - dh / 2, dh * 1.4); gl.addColorStop(0, 'rgba(255,230,120,.55)'); gl.addColorStop(1, 'rgba(255,230,120,0)'); c.fillStyle = gl; c.fillRect(dx - dh * 1.4, dy - dh / 2 - dh * 1.4, dh * 2.8, dh * 2.8);
+      const arch = (x, y, w, h) => { c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x - w / 2, y - h + w / 2); c.arc(x, y - h + w / 2, w / 2, Math.PI, 0); c.lineTo(x + w / 2, y); c.closePath(); };
+      arch(dx, dy + 2, dw + 8, dh + 6); c.fillStyle = '#8d93a6'; c.fill(); arch(dx, dy, dw, dh); c.fillStyle = '#ffe9a8'; c.fill();
+      INK_ON = false; c.save(); arch(dx, dy, dw, dh); c.clip(); c.translate(dx - dw / 2, 0); c.scale(1 - op * 0.75, 1);
+      c.fillStyle = '#9a5a2a'; c.fillRect(0, dy - dh, dw, dh); c.strokeStyle = 'rgba(60,30,10,.5)'; c.lineWidth = 1.5; for (let k = 1; k < 3; k++) { c.beginPath(); c.moveTo((dw * k) / 3, dy - dh); c.lineTo((dw * k) / 3, dy); c.stroke(); }
+      c.fillStyle = '#5a3416'; c.fillRect(0, dy - dh * 0.7, dw, 3); c.fillRect(0, dy - dh * 0.3, dw, 3); circle(c, dw * 0.8, dy - dh * 0.45, 2.5, '#ffd23f'); c.restore(); INK_ON = o;
+      emo(c, '🚪', dx, dy - dh - 12 + Math.sin(this.t * 4) * 3, ts * 0.9);
+    }
     for (const b of this.bs) blob(c, b.x, b.y, b.r * 1.3, b.p.color, { noShadow: true, lx: clamp(b.p.in.x || 0, -1, 1), walk: b.done ? 0 : Math.hypot(b.p.in.x || 0, b.p.in.y || 0), alpha: b.done ? 0.5 : 1, happy: !!b.done });
-    this.bs.forEach((b, i) => { const x = 70 + i * 110; blob(c, x - 22, 31, 10, b.p.color, { noShadow: true }); txt(c, b.done ? '⭐' : b.p.name, x + 14, 31, 13, '#fff'); });
+    this.bs.forEach((b, i) => { const x = 70 + i * 110; blob(c, x - 22, 31, 10, b.p.color, { noShadow: true }); txt(c, b.done ? '🚪✅' : b.p.name, x + 14, 31, 13, '#fff'); });
   },
 };
 
@@ -527,8 +545,19 @@ const Chairs = {
     else if (this.ph === 'stop') { if (this.t2 < (ai.re || 0.3)) return; const free = this.chairs.filter((ch) => !ch.b); if (!free.length) return; const ch = free.reduce((m, q) => { const [x1, y1] = this.cpos(q), [x2, y2] = this.cpos(m); return Math.hypot(x1 - b.x, y1 - b.y) < Math.hypot(x2 - b.x, y2 - b.y) ? q : m; }); const [x, y] = this.cpos(ch); steer(p, x, y, b.x, b.y, 0.05); }
   },
   draw(c) {
-    arena(c, this.A, '#2e1065', this.ph === 'music' ? 'rgba(251,146,60,.5)' : 'rgba(239,68,68,.8)');
-    if (sprOK) { c.save(); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.clip(); drawLayerRect(c, 'chairs-floor', (b) => texFill(b, 't_wood', 0, 0, W, H, 0, 110, 0.2), this.A.x, this.A.y, this.A.w, this.A.h); c.restore(); }
+    const A = this.A;
+    drawLayer(c, 'chairs-st', (b) => {
+      llGround(b, 'autumn', 21, 0, 0, W, H); flFrame(b, A, 22, 'wood', 14);
+      flNoINK(() => { const R = llRng(21); flClip(b, A, 22); flPlanks(b, A, 34, '#c98a4b', R);
+        const cx = A.x + A.w / 2, cy = A.y + A.h / 2; b.fillStyle = 'rgba(0,0,0,.18)'; b.beginPath(); b.ellipse(cx, cy + 6, 250, 150, 0, 0, TAU); b.fill();
+        for (const [rx, ry, col] of [[250, 150, '#8e2a4f'], [232, 134, '#c2416c'], [200, 110, '#8e2a4f'], [180, 96, '#f0b84a'], [168, 86, '#c2416c']]) { b.fillStyle = col; b.beginPath(); b.ellipse(cx, cy, rx, ry, 0, 0, TAU); b.fill(); }
+        b.strokeStyle = 'rgba(255,230,150,.6)'; b.lineWidth = 3; b.setLineDash([10, 8]); b.beginPath(); b.ellipse(cx, cy, 214, 122, 0, 0, TAU); b.stroke(); b.setLineDash([]);
+        b.restore(); flInnerShadow(b, A, 22, 34, 0.4); flSheen(b, A, 0.1); });
+    });
+    if (this.ph === 'music') { const o = INK_ON; INK_ON = false; c.save(); rrect(c, A.x, A.y, A.w, A.h, 22); c.clip(); c.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 4; i++) { const a = this.t * (0.9 + i * 0.25) + i * 1.6, x = A.x + A.w / 2 + Math.cos(a) * A.w * 0.32, y = A.y + A.h / 2 + Math.sin(a * 1.3) * A.h * 0.3, g = c.createRadialGradient(x, y, 0, x, y, 120); const col = ['255,80,160', '80,200,255', '255,210,60', '140,255,120'][i]; g.addColorStop(0, `rgba(${col},.28)`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(x - 120, y - 120, 240, 240); }
+      c.restore(); INK_ON = o; }
+    else if (this.ph === 'stop') { c.save(); rrect(c, A.x, A.y, A.w, A.h, 22); c.lineWidth = 6; c.strokeStyle = 'rgba(239,68,68,.85)'; c.stroke(); c.restore(); }
     for (const ch of this.chairs) { const [x, y] = this.cpos(ch); rrect(c, x - 18, y - 30, 36, 18, 6); c.fillStyle = '#92400e'; c.fill(); rrect(c, x - 20, y - 10, 40, 14, 6); c.fillStyle = ch.b ? shade(ch.b.p.color, -0.2) : '#b45309'; c.fill(); c.fillStyle = '#78350f'; c.fillRect(x - 17, y + 4, 4, 14); c.fillRect(x + 13, y + 4, 4, 14); }
     drawBodies(c, this.bs);
     if (this.ph === 'music') { for (let i = 0; i < 3; i++) emo(c, i % 2 ? '🎵' : '🎶', 380 + i * 100, 40 + Math.sin(this.t * 4 + i) * 8, 30); }

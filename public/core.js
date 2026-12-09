@@ -255,6 +255,7 @@ function scene(c, k, sy = 220, tint, gy) { // خلفية منظر كاملة
 const fxs = [];
 function boomFx(x, y, s = 80) { flashA = Math.max(flashA, Math.min(0.45, s / 300)); fxs.push({ k: 'ex', x, y, s, t: 0, d: 0.45 }); fxs.push({ k: 'puff', x, y, s: s * 1.3, t: 0, d: 0.9, vy: -30 }); }
 function puff(x, y, s = 26, d = 0.5, col) { if (fxs.length < 140) fxs.push({ k: 'puff', x, y, s, t: 0, d, vy: -20, col }); }
+function hitFx(x, y, s = 40) { if (fxs.length < 140) { fxs.push({ k: 'hit', x, y, s, t: 0, d: 0.32 }); fxs.push({ k: 'spark', x, y, s: s * 0.9, t: 0, d: 0.35, r: Math.random() * 3 }); } }
 function sparkle(x, y, s = 40) { fxs.push({ k: 'spark', x, y, s, t: 0, d: 0.45, r: Math.random() * 3 }); }
 function updFx(dt) { for (let i = fxs.length - 1; i >= 0; i--) { const f = fxs[i]; f.t += dt; if (f.vy) f.y += f.vy * dt; if (f.t >= f.d) fxs.splice(i, 1); } }
 function drawFx(c) {
@@ -263,6 +264,7 @@ function drawFx(c) {
     const k = f.t / f.d;
     if (f.k === 'ex') { const fr = Math.min(4, Math.floor(k * 5)); spr(c, 'ex' + fr, f.x, f.y, f.s * (0.7 + k * 0.6)); }
     else if (f.k === 'puff') { c.globalAlpha = (1 - k) * 0.55; spr(c, 'x_smoke_04', f.x, f.y, f.s * (0.6 + k)); c.globalAlpha = 1; }
+    else if (f.k === 'hit') { const o = INK_ON; INK_ON = false; c.save(); c.globalAlpha = 1 - k; c.strokeStyle = '#fff'; c.lineWidth = 6 * (1 - k) + 1; c.beginPath(); c.arc(f.x, f.y, f.s * (0.3 + k * 0.9), 0, TAU); c.stroke(); c.lineCap = 'round'; for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.3, r1 = f.s * (0.35 + k * 0.6), r2 = r1 + f.s * 0.35 * (1 - k); c.beginPath(); c.moveTo(f.x + Math.cos(a) * r1, f.y + Math.sin(a) * r1); c.lineTo(f.x + Math.cos(a) * r2, f.y + Math.sin(a) * r2); c.stroke(); } c.restore(); INK_ON = o; }
     else if (f.k === 'spark') { c.globalAlpha = 1 - k; spr(c, 'x_star_04', f.x, f.y, f.s * (0.5 + k), null, { rot: f.r + k * 2 }); c.globalAlpha = 1; }
   }
 }
@@ -274,10 +276,28 @@ function layer(key, paint) {
 }
 function dropLayer(prefix) { for (const q in _layers) if (q.startsWith(prefix)) delete _layers[q]; }
 function drawLayerRect(c, key, paint, x, y, w, h) { const L = layer(key, paint), k = L.width / W; x = Math.max(0, x); y = Math.max(0, y); w = Math.min(W - x, w); h = Math.min(H - y, h); if (w > 0 && h > 0) c.drawImage(L, x * k, y * k, w * k, h * k, x, y, w, h); }
+// إضاءة ناعمة للأرضيات: ضو دافي من فوق، وأطراف أغمق (بتنطبع مرة وحدة بالطبقة)
+function inGamePh() { return typeof phase !== 'undefined' && ['intro', 'count', 'play', 'result'].includes(phase); }
+function lightPass(b) {
+  const o = INK_ON; INK_ON = false; b.save(); b.globalCompositeOperation = 'source-atop';
+  const g = b.createRadialGradient(W * 0.3, -60, 40, W * 0.3, -60, W * 0.85); g.addColorStop(0, 'rgba(255,244,210,.22)'); g.addColorStop(0.6, 'rgba(255,244,210,.05)'); g.addColorStop(1, 'rgba(255,244,210,0)'); b.fillStyle = g; b.fillRect(0, 0, W, H);
+  const v = b.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.66); v.addColorStop(0, 'rgba(12,22,60,0)'); v.addColorStop(1, 'rgba(12,22,60,.3)'); b.fillStyle = v; b.fillRect(0, 0, W, H);
+  b.restore(); INK_ON = o;
+}
+// ظلال غيوم بتمشي ببطء فوق الأرض
+let _cloudCv = null, _cloudF = -1;
+function cloudShadows(c) {
+  if (!_cloudCv) { _cloudCv = document.createElement('canvas'); _cloudCv.width = _cloudCv.height = 256; const q = _cloudCv.getContext('2d'); for (const [x, y, r] of [[128, 128, 110], [70, 140, 70], [190, 120, 80], [130, 90, 70]]) { const g = q.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(10,20,50,.5)'); g.addColorStop(1, 'rgba(10,20,50,0)'); q.fillStyle = g; q.fillRect(0, 0, 256, 256); } }
+  const t = performance.now() / 1000, o = INK_ON; INK_ON = false; c.save(); c.globalAlpha = 0.16;
+  for (let i = 0; i < 3; i++) { const w = 520 + i * 120, x = ((t * (14 + i * 5) + i * 420) % (W + w + 200)) - w - 100, y = -60 + i * 190 + Math.sin(t * 0.1 + i) * 30; c.drawImage(_cloudCv, x, y, w, w * 0.55); }
+  c.restore(); INK_ON = o;
+}
 function drawLayer(c, key, paint) {
   // ستايل LayerLab: إذا اللعبة إلها ساحة، منلبّس اللي برّاها أرض وشجر
-  const hk = typeof LL_HOOK !== 'undefined' && LL_HOOK && USE_LL && LLP.img && key.startsWith(LL_HOOK.layer) ? LL_HOOK : null;
-  c.drawImage(layer(hk ? 'llh-' + key + hk.sig : key, hk ? (b) => { paint(b); llOutside(b, hk); } : paint), 0, 0, W, H);
+  const hk = typeof LL_HOOK !== 'undefined' && LL_HOOK && USE_LL && LLP.img && key.startsWith(LL_HOOK.layer) ? LL_HOOK : null, gm = inGamePh();
+  const base = hk ? (b) => { paint(b); llOutside(b, hk); } : paint;
+  c.drawImage(layer((hk ? 'llh-' + key + hk.sig : key) + (gm ? '~L' : ''), gm ? (b) => { base(b); lightPass(b); } : base), 0, 0, W, H);
+  if (gm && typeof uiFrame !== 'undefined' && _cloudF !== uiFrame) { _cloudF = uiFrame; cloudShadows(c); }
 }
 let LL_HOOK = null;
 // أرض LayerLab برّا الساحة + إطار حوالينها + شجر وصخور
@@ -461,7 +481,9 @@ function drawLLChar(c, x, y, r, color, av, o) {
   if (!o.noShadow) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x, gy - 1, r * 0.9, r * 0.28, 0, 0, TAU); c.fill(); }
   if (!o.headOnly && o.ring !== false) { c.strokeStyle = color; c.lineWidth = Math.max(2.5, r * 0.14); c.beginPath(); c.ellipse(x, gy - 1, r * 1.0, r * 0.32, 0, 0, TAU); c.stroke(); }
   c.translate(x, gy); const sy = o.sy || 1; c.scale(1 / Math.sqrt(sy), sy);
-  const dx = o.dir != null ? Math.cos(o.dir) : (o.lx || 0); if (dx < -0.2) c.scale(-1, 1);
+  const dx = o.dir != null ? Math.cos(o.dir) : (o.lx || 0);
+  if (an === 'run') { const ph = t * fps * 1.047; c.rotate(clamp(o.lx || dx * w, -1, 1) * 0.14 * Math.min(1, w)); const sq = 1 + Math.sin(ph * 2) * 0.035 * Math.min(1, w); c.scale(1 / sq, sq); }
+  if (dx < -0.2) c.scale(-1, 1);
   c.drawImage(im, (fi % F.cols) * F.w, Math.floor(fi / F.cols) * F.h, F.w, F.h, -M.fx * sc, -M.fy * sc, F.w * sc, F.h * sc);
   c.restore();
   return { gy, top };
@@ -575,7 +597,15 @@ function avatarURL(av, color, size = 160) {
 }
 
 // الشخصية: حيوان اللاعب، أو كرة ملونة بعيون إذا ما في حيوان
+const TEAM_RING = {}; // لون اللاعب -> لون فريقه (بنمط الفرق)
+function teamRing(c, x, y, r, color, o) {
+  const tc = TEAM_RING[color]; if (!tc || o.noTeam || o.dead) return;
+  c.save(); if (o.alpha != null) c.globalAlpha *= o.alpha;
+  c.lineWidth = Math.max(2.5, r * 0.16); c.strokeStyle = tc; c.fillStyle = tc + '55';
+  c.beginPath(); c.ellipse(x, y + r * 0.95, r * 1.05, r * 0.34, 0, 0, TAU); c.fill(); c.stroke(); c.restore();
+}
 function blob(c, x, y, r, color, o = {}) {
+  teamRing(c, x, y, r, color, o);
   const av = o.av || AVT[color]; if (av && drawChar(c, x, y, r, color, av, o)) return;
   c.save(); c.translate(x, y);
   if (o.alpha != null) c.globalAlpha = o.alpha;

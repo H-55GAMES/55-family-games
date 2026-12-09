@@ -138,22 +138,23 @@ const Pump = {
 // ============ 4) الدجاجة المجنونة ============
 const Chicken = {
   id: 'chicken', controls: 'stick', label: TR('نطّة ⚡'),
-  desc: TR('في دجاجات مجنونة عم تركض بالمزرعة! الحقوها وامسكوها 🐔 هي بتهرب منكم وبتغيّر اتجاهها فجأة. اللي بيمسك أكتر بيربح.'),
+  desc: TR('في دجاجات مجنونة عم تركض بكل المزرعة! توزّعوا والحقوها وامسكوها 🐔 هي بتهرب منكم وبتغيّر اتجاهها فجأة. اللي بيمسك أكتر بيربح.'),
   hint: TR('الحق الدجاجة، والزر بيعطيك نطّة سريعة لتمسكها'),
   init(ps) {
     this.t = 0; this.D = 45; this.endAt = null; this.A = { x: 40, y: 80, w: 880, h: 430 }; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0));
     this.obs = [[250, 220], [700, 380], [480, 300], [230, 430], [720, 180]].map(([x, y]) => ({ t: 'r', x: x - 34, y: y - 20, w: 68, h: 40, k: 1.2 }));
-    this.bs = spawnFree(ps, this.obs, this.A, 20); this.ck = []; for (let i = 0; i < (ps.length > 4 ? 2 : 1); i++) this.ck.push(this.newCk());
+    this.bs = spawnFree(ps, this.obs, this.A, 20); this.ck = []; for (let i = 0; i < clamp(Math.ceil(ps.length / 2), 2, 3); i++) this.ck.push(this.newCk());
   },
-  newCk() { const A = this.A; return { x: rand(A.x + 60, A.x + A.w - 60), y: rand(A.y + 60, A.y + A.h - 60), vx: 0, vy: 0, r: 18, m: 1, jt: 0, turn: 0, h: 0 }; },
+  newCk() { const A = this.A; return { x: rand(A.x + 60, A.x + A.w - 60), y: rand(A.y + 60, A.y + A.h - 60), vx: 0, vy: 0, r: 18, m: 1, jt: 0, turn: 0, h: 0, ph: rand(0, 6), dir: 1 }; },
   update(dt) {
     this.t += dt; stepBodies(this, dt, { acc: 880, fr: 0.07, dash: 480, A: this.A, obs: this.obs });
     for (const k of this.ck) {
       let fx = 0, fy = 0; for (const b of this.bs) { const dx = k.x - b.x, dy = k.y - b.y, d = Math.hypot(dx, dy) || 1; if (d < 220) { fx += (dx / d) * (220 - d); fy += (dy / d) * (220 - d); } }
       k.turn -= dt; if (k.turn <= 0) { k.turn = rand(0.5, 1.4); k.wx = rand(-1, 1); k.wy = rand(-1, 1); if (Math.random() < 0.4) { k.jt = 0.35; sfx('boing'); } }
+      for (const q of this.ck) if (q !== k) { const dx = k.x - q.x, dy = k.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 300) { fx += (dx / d) * (300 - d) * 0.8; fy += (dy / d) * (300 - d) * 0.8; } }
       fx += k.wx * 120; fy += k.wy * 120; const l = Math.hypot(fx, fy) || 1, sp = 230 + this.t * 1.2;
       k.vx = lerp(k.vx, (fx / l) * sp, Math.min(1, dt * 5)); k.vy = lerp(k.vy, (fy / l) * sp, Math.min(1, dt * 5)); k.x += k.vx * dt; k.y += k.vy * dt;
-      rectWalls(k, this.A, 1); obsCollide(k, this.obs); k.jt -= dt; k.h = k.jt > 0 ? Math.sin((k.jt / 0.35) * Math.PI) * 18 : 0;
+      rectWalls(k, this.A, 1); obsCollide(k, this.obs); k.jt -= dt; k.h = k.jt > 0 ? Math.sin((k.jt / 0.35) * Math.PI) * 18 : 0; k.ph += dt * (6 + Math.hypot(k.vx, k.vy) / 18); if (Math.abs(k.vx) > 20) k.dir = k.vx > 0 ? 1 : -1;
       for (const b of this.bs) if (Math.hypot(b.x - k.x, b.y - k.y) < b.r + k.r) { this.sc[b.p.pid]++; burst(k.x, k.y, ['#fff', '#fde68a'], 18, 260, 0.6, 5); popEmo(k.x, k.y - 30, '🪶'); sfx('honk'); vibe(b.p, [60]); Object.assign(k, this.newCk()); break; }
     }
     if (timeUp(this) && endSoon(this, 0.3)) { this.over = true; this.ranking = rankBy(this.bs.map((b) => b.p), (p) => this.sc[p.pid]); }
@@ -166,6 +167,10 @@ const Chicken = {
       llBorder(b, 'autumn', (x, y) => x > A.x - 40 && x < A.x + A.w + 40 && y > A.y - 36 && y < A.y + A.h + 34, 13);
       rrect(b, A.x, A.y + 8, A.w, A.h, 22); b.fillStyle = 'rgba(0,0,0,.18)'; b.fill();
       rrect(b, A.x, A.y, A.w, A.h, 22); b.fillStyle = '#9cc46b'; b.fill(); b.lineWidth = 5; b.strokeStyle = '#4a3423'; b.stroke();
+      flNoINK(() => { const Q = llRng(14); flClip(b, A, 22); flBlotches(b, A, ['rgba(126,176,80,1)', 'rgba(176,210,110,1)', 'rgba(150,120,70,1)'], 22, Q, 40, 120, 0.45);
+        for (let i = 0; i < 5; i++) { const x = A.x + 60 + Q() * (A.w - 120), y = A.y + 40 + Q() * (A.h - 80); b.fillStyle = 'rgba(140,96,50,.3)'; b.beginPath(); b.ellipse(x, y, 34 + Q() * 30, 16 + Q() * 10, Q() - 0.5, 0, TAU); b.fill(); b.fillStyle = 'rgba(255,255,255,.12)'; b.beginPath(); b.ellipse(x - 8, y - 4, 14, 5, 0, 0, TAU); b.fill(); }
+        b.strokeStyle = 'rgba(238,200,90,.8)'; b.lineWidth = 2; b.lineCap = 'round'; for (let i = 0; i < 70; i++) { const x = A.x + Q() * A.w, y = A.y + Q() * A.h, a = Q() * TAU; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10); b.stroke(); }
+        flTufts(b, A, 70, Q, '#6f9e45', '#b8e07a'); b.restore(); flInnerShadow(b, A, 22, 28, 0.3); });
       const R = llRng(4); for (let i = 0; i < 40; i++) llProp(b, R() < 0.7 ? 'Forest_Grass' : 'Forest_Flower_0' + (1 + ((R() * 2) | 0)), A.x + 20 + R() * (A.w - 40), A.y + 20 + R() * (A.h - 30), 0.34);
       b.strokeStyle = '#8a5a34'; b.lineWidth = 6; for (let x = A.x + 14; x <= A.x + A.w - 10; x += 44) { b.beginPath(); b.moveTo(x, A.y - 16); b.lineTo(x, A.y + 8); b.stroke(); } b.beginPath(); b.moveTo(A.x + 10, A.y - 8); b.lineTo(A.x + A.w - 10, A.y - 8); b.stroke();
       for (const o of this.obs) { rrect(b, o.x, o.y + 6, o.w, o.h, 8); b.fillStyle = 'rgba(0,0,0,.22)'; b.fill(); rrect(b, o.x, o.y, o.w, o.h, 8); b.fillStyle = '#f7cf4a'; b.fill(); b.lineWidth = 3; b.strokeStyle = '#7a4f1e'; b.stroke(); b.lineWidth = 2; b.strokeStyle = '#d9a52a'; for (let i = 1; i < 4; i++) { b.beginPath(); b.moveTo(o.x + 6, o.y + (o.h * i) / 4); b.lineTo(o.x + o.w - 6, o.y + (o.h * i) / 4); b.stroke(); } }
@@ -177,7 +182,7 @@ const Chicken = {
       emo(b, '🚜', 870, 50, 40); emo(b, '🏠', 90, 46, 40);
     });
     drawBodies(c, this.bs);
-    for (const k of this.ck) { c.beginPath(); c.ellipse(k.x, k.y + 14, 14, 5, 0, 0, TAU); c.fillStyle = 'rgba(0,0,0,.25)'; c.fill(); c.save(); c.translate(k.x, k.y - k.h); if (k.vx > 0) c.scale(-1, 1); c.rotate(Math.sin(this.t * 20) * 0.15); emo(c, '🐔', 0, 0, 40); c.restore(); }
+    for (const k of [...this.ck].sort((a, q) => a.y - q.y)) { const near = this.bs.some((b) => Math.hypot(b.x - k.x, b.y - k.y) < 150); drawChicken(c, k.x, k.y - 4, 1.35, k.dir, k.ph, k.h, near ? 1 : 0); }
     hudTime(c, this.D - this.t); scoreChips(c, this.bs.map((b) => b.p), (p) => this.sc[p.pid]);
   },
 };
@@ -256,7 +261,9 @@ const Dino = {
     const A = this.A;
     drawLayer(c, 'dino', (b) => {
       gbg(b, '#fdba74', '#fde68a'); circle(b, 820, 60, 34, '#fff7ed'); for (const [x, h] of [[0, 60], [200, 40], [520, 70], [760, 50]]) { b.fillStyle = '#c2410c'; b.beginPath(); b.moveTo(x, 90); b.lineTo(x + 120, 90 - h); b.lineTo(x + 260, 90); b.fill(); }
-      scene(b, 'desert', 200); rrect(b, A.x, A.y, A.w, A.h, 18); b.fillStyle = '#fcd34d'; b.fill(); texFill(b, 'g_sand', A.x, A.y, A.w, A.h, 18, 52); edgeShade(b, A.x, A.y, A.w, A.h, 18, 0.25);
+      scene(b, 'desert', 200); rrect(b, A.x, A.y, A.w, A.h, 18); b.fillStyle = '#fcd34d'; b.fill(); texFill(b, 'g_sand', A.x, A.y, A.w, A.h, 18, 52); edgeShade(b, A.x, A.y, A.w, A.h, 18, 0.25); flNoINK(() => { const R = llRng(19); flClip(b, A, 18); flBlotches(b, A, ['rgba(240,190,80,1)', 'rgba(255,230,150,1)'], 18, R, 60, 160, 0.45);
+        b.strokeStyle = 'rgba(190,130,40,.3)'; b.lineWidth = 2; for (let i = 0; i < 26; i++) { const x = A.x + R() * A.w, y = A.y + R() * A.h, w = 40 + R() * 70; b.beginPath(); b.moveTo(x, y); b.quadraticCurveTo(x + w / 2, y - 8, x + w, y); b.stroke(); }
+        flSpeckle(b, A, ['rgba(160,100,30,.35)', 'rgba(255,255,255,.4)'], 700, R, 2); b.restore(); flInnerShadow(b, A, 18, 26, 0.3); });
       for (let y = A.y; y < A.y + A.h; y += 30) { b.fillStyle = '#fff'; b.fillRect(880, y, 15, 15); b.fillRect(895, y + 15, 15, 15); b.fillStyle = '#111'; b.fillRect(880, y + 15, 15, 15); b.fillRect(895, y, 15, 15); }
       b.strokeStyle = 'rgba(255,255,255,.7)'; b.lineWidth = 4; b.setLineDash([10, 10]); b.beginPath(); b.moveTo(90, A.y); b.lineTo(90, A.y + A.h); b.stroke(); b.setLineDash([]);
       for (const o of this.obs) emo(b, '🌵', o.x, o.y - 4, o.r * 2.2);

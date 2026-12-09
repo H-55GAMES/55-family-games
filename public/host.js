@@ -146,11 +146,26 @@ function playerLeft(pid) {
   if (BETWEEN.includes(phase)) vipBetween();
   if (phase === 'lobby') { delete AVT[p.color]; players.delete(pid); promoteAud(); lobbyUIAll(); }
 }
+// ---------- نمط الفرق: أحمر ضد أزرق ----------
+const TEAMS = [{ n: 'الفريق الأحمر', c: '#ff3b5c', d: '#a3122e', e: '🔴' }, { n: 'الفريق الأزرق', c: '#2f8bff', d: '#14479c', e: '🔵' }];
+let teamMode = false; const teamSc = [0, 0], teamPrev = [0, 0];
+function ensureTeams() {
+  for (const k in TEAM_RING) delete TEAM_RING[k];
+  if (!teamMode) return;
+  const L = [...players.values()].sort((a, b) => a.join - b.join), cnt = [0, 0];
+  for (const p of L) if (p.team === 0 || p.team === 1) cnt[p.team]++;
+  for (const p of L) if (p.team !== 0 && p.team !== 1) { p.team = cnt[0] <= cnt[1] ? 0 : 1; cnt[p.team]++; }
+  for (const p of L) TEAM_RING[p.color] = TEAMS[p.team].c;
+}
+function setTeams(on) { teamMode = !!on; if (teamMode) online().forEach((p, i) => (p.team = i % 2)); ensureTeams(); sfx(teamMode ? 'whoosh' : 'tick'); lobbyUIAll(); }
+function switchTeam(p) { if (!teamMode) return; p.team = p.team === 1 ? 0 : 1; p.bounce = 1; sfx('poke'); ensureTeams(); lobbyUIAll(); }
+function shuffleTeams() { shuffle(online().slice()).forEach((p, i) => { p.team = i % 2; p.bounce = 1; }); sfx('whoosh'); ensureTeams(); lobbyUIAll(); }
+function teamName(t) { return TR(TEAMS[t].n); }
 function takenColors(p) { return [...players.values()].filter((q) => q !== p).map((q) => q.ci); }
 function lobbyUIAll() {
-  const v = vip(); const nb = online().filter((p) => p.bot).length;
+  const v = vip(); const nb = online().filter((p) => p.bot).length; ensureTeams();
   for (const p of online()) {
-    const base = { layout: 'lobby', ci: p.ci, taken: takenColors(p), title: TR('أنت جوّا! 🎉') };
+    const base = { layout: 'lobby', ci: p.ci, taken: takenColors(p), title: TR('أنت جوّا! 🎉'), teams: teamMode, team: teamMode ? p.team : null, teamName: teamMode ? TEAMS[p.team].e + ' ' + teamName(p.team) : '' };
     setUI(p, p === v
       ? Object.assign(base, { vip: true, bots: nb, free: 8 - players.size, text: TR('أنت المسؤول 👑 لما الكل يدخل، اضغط «اختيار الألعاب»') })
       : Object.assign(base, { text: TR('اختار لونك، واستنى ') + (v ? v.name : '') + TR(' يختار الألعاب') }));
@@ -159,7 +174,7 @@ function lobbyUIAll() {
 function setColor(p, i) {
   i = i | 0; if (i < 0 || i >= COLORS.length || i === p.ci) return;
   if ([...players.values()].some((q) => q !== p && q.ci === i)) return;
-  delete AVT[p.color]; p.ci = i; p.color = COLORS[i]; AVT[p.color] = p.av; p.bounce = 1; sfx('poke');
+  delete AVT[p.color]; p.ci = i; p.color = COLORS[i]; AVT[p.color] = p.av; p.bounce = 1; sfx('poke'); ensureTeams();
 }
 
 // ---------- اختيار الألعاب ----------
@@ -204,6 +219,9 @@ function handleInput(pid, d) {
     for (const [k, L] of [['hat', HATS], ['face', FACES], ['fit', FITS]]) if (d[k] != null) { const a = d[k] | 0; if (a >= 0 && a < L.length) { p.av[k] = a; p.bounce = 1; sfx('poke'); lobbyUIAll(); } }
     if (d.bot && isVip(p)) { if (d.bot > 0 ? addBot() : removeBot()) lobbyUIAll(); }
     if (d.pickGames && isVip(p)) openSelect();
+    if (d.teams != null && isVip(p)) setTeams(!teamMode);
+    if (d.shuffleTeams && isVip(p)) shuffleTeams();
+    if (d.team) switchTeam(p);
     return;
   }
   if (phase === 'select' && isVip(p)) {
@@ -224,19 +242,20 @@ function handleInput(pid, d) {
 // ---------- مراحل السهرة ----------
 let phase = 'lobby', pt = 0, party = null, T = 0, slowT = 0, zoomF = null;
 const ORD = [TR('الأول'), TR('الثاني'), TR('الثالث'), TR('الرابع'), TR('الخامس'), TR('السادس'), TR('السابع'), TR('الثامن')];
-const CTRL_TXT = { stick: TR('عصا تحكم + زر'), tap: TR('زر كبير'), lr: TR('زرّين: يمين ويسار'), choice: TR('أزرار ملونة'), draw: TR('لوحة رسم أو إيموجي') };
+const CTRL_TXT = { stick: TR('عصا تحكم + زر'), tap: TR('زر كبير'), lr: TR('زرّين: يمين ويسار'), choice: TR('أزرار ملونة'), draw: TR('لوحة رسم أو إيموجي'), write: TR('كتابة من الجوال') };
 function setPhase(ph) { if (WIPE_PH.includes(ph) && ph !== phase) trans = 0.5; phase = ph; pt = 0; if (typeof audience !== 'undefined' && audience.size) setTimeout(audUIAll, 0); }
 
 function startParty(list) {
   if (!humans().length || !list.length) return;
   for (const p of players.values()) { p.score = 0; p.prev = 0; p.prevRank = 0; }
+  teamSc[0] = teamSc[1] = teamPrev[0] = teamPrev[1] = 0; ensureTeams();
   party = { rounds: list.length, i: 0, list, game: null, ps: [], res: [] };
   sfx('whoosh'); startGame();
 }
 function startGame() {
   const g = GAMES[party.list[party.i]];
   flyers.length = 0; parts.length = 0; fxs.length = 0;
-  party.game = g; party.ps = online(); party.hyped = false; slowT = 0;
+  party.game = g; party.ps = online(); party.hyped = false; slowT = 0; ensureTeams();
   for (const p of party.ps) { p.in = { x: 0, y: 0, a: 0 }; p.ai = {}; }
   g.over = false; g.ranking = null; g.init(party.ps);
   setPhase('intro');
@@ -260,9 +279,14 @@ function finishGame() {
   for (const r of rk) { const p = players.get(r.pid); if (!p) continue; const pts = POINTS[r.rank - 1] || 1; p.prev = p.score; p.score += pts; res.push({ p, rank: r.rank, pts }); }
   res.sort((a, b) => a.rank - b.rank);
   party.res = res; sfx('win'); audJudge(res);
+  party.teamRes = null;
+  if (teamMode) { // نقاط الفريق = معدّل نقاط أعضائه × نص عدد اللاعبين (عادل إذا الفرق مش متساوية)
+    const tp = [0, 1].map((t) => { const m = res.filter((r) => r.p.team === t); return m.length ? Math.round((m.reduce((a, r) => a + r.pts, 0) / m.length) * (res.length / 2)) : 0; });
+    teamPrev[0] = teamSc[0]; teamPrev[1] = teamSc[1]; teamSc[0] += tp[0]; teamSc[1] += tp[1]; party.teamRes = tp;
+  }
   for (const r of res) {
-    const top = r.rank === 1;
-    setUI(r.p, { layout: 'info', mood: top ? 'good' : null, title: top ? TR('ربحت! 🏆') : TR('المركز ') + (ORD[r.rank - 1] || r.rank), text: '+' + r.pts + TR(' نقاط  •  المجموع ') + r.p.score, avatar: true });
+    const top = r.rank === 1, tl = teamMode ? '  •  ' + TEAMS[r.p.team].e + ' +' + party.teamRes[r.p.team] : '';
+    setUI(r.p, { layout: 'info', mood: top ? 'good' : null, title: top ? TR('ربحت! 🏆') : TR('المركز ') + (ORD[r.rank - 1] || r.rank), text: '+' + r.pts + TR(' نقاط  •  المجموع ') + r.p.score + tl, avatar: true });
   }
   setPhase('result'); vipBetween();
 }
@@ -336,6 +360,7 @@ function toFinal() {
   const ranked = online().concat([...players.values()].filter((p) => !p.online)).sort((a, b) => b.score - a.score);
   party.final = ranked;
   ranked.forEach((p, i) => setUI(p, { layout: 'info', mood: i === 0 ? 'good' : null, title: i === 0 ? TR('بطل السهرة! 👑') : TR('المركز ') + (ORD[i] || i + 1), text: TR('مجموعك ') + p.score + TR(' نقطة'), avatar: true, btn: isVip(p) ? TR('رجوع للبداية') : null }));
+  if (teamMode) { const w = teamSc[0] === teamSc[1] ? -1 : teamSc[0] > teamSc[1] ? 0 : 1; party.teamWin = w; for (const p of ranked) setUI(p, { layout: 'info', mood: p.team === w ? 'good' : null, title: w < 0 ? TR('تعادل! 🤝') : p.team === w ? TR('فريقك ربح! 🏆') : TR('فريقك خسر 😅'), text: TEAMS[0].e + ' ' + teamSc[0] + '  —  ' + teamSc[1] + ' ' + TEAMS[1].e, avatar: true, btn: isVip(p) ? TR('رجوع للبداية') : null }); }
   sfx('win'); setTimeout(() => sfx('win'), 700);
   setPhase('final');
 }
@@ -697,6 +722,8 @@ function drawLobby() {
   { const cx = rtl ? PX + 64 : PX + PW - 64; if (!gPill(ctx, cx - 40, PY + 14, 80, 28, list.length ? 'Green' : 'Gray')) { rrect(ctx, cx - 40, PY + 14, 80, 28, 14); ctx.fillStyle = '#3b5b9a'; ctx.fill(); } txt(ctx, list.length + ' / 8', cx, PY + 27, 15, '#fff', 'center', 'rgba(0,0,0,.35)'); }
   const aN = typeof audience !== 'undefined' ? [...audience.values()].filter((a) => a.online).length : 0;
   if (aN) txt(ctx, '👥 ' + TR('الجمهور: ') + aN, PX + PW / 2, PY + 28, 13, '#ffe58a', 'center', null);
+  if (teamMode) { const c0 = list.filter((p) => p.team === 0).length, c1 = list.filter((p) => p.team === 1).length; rrect(ctx, PX + PW / 2 - 90, PY + 14, 180, 28, 14); ctx.fillStyle = 'rgba(6,18,52,.6)'; ctx.fill(); txt(ctx, TEAMS[0].e + ' ' + c0 + '   ' + TR('ضد') + '   ' + c1 + ' ' + TEAMS[1].e, PX + PW / 2, PY + 28, 15, '#fff', 'center', null);
+    if (!aN) txt(ctx, TR('اضغط على لاعب لتبدّل فريقه'), PX + PW / 2, PY + PH - 10, 11, 'rgba(255,255,255,.55)', 'center', null); }
   const SW = 134, SH = 126, GX = 10, sx0 = PX + (PW - (SW * 4 + GX * 3)) / 2, sy0 = PY + 52;
   for (let i = 0; i < 8; i++) {
     const col = i % 4, row = (i / 4) | 0, x = rtl ? sx0 + (3 - col) * (SW + GX) : sx0 + col * (SW + GX), y = sy0 + row * (SH + 8), w = SW, h = SH;
@@ -713,6 +740,8 @@ function drawLobby() {
     const bob = Math.sin(T * 3 + i) * 2 + Math.sin(p.bounce * Math.PI) * -18;
     blob(ctx, x + w / 2, y + 66 + bob, 23, p.color, { noShadow: true, sy: 1 + Math.sin(T * 5 + i) * 0.03 + p.poke * 0.12 * Math.sin(T * 30), happy: p.poke > 0, bot: p.bot });
     namePill(ctx, p.name, x + w / 2, y + h - 16, p.color, 13);
+    if (teamMode && (p.team === 0 || p.team === 1)) { const tc = TEAMS[p.team]; rrect(ctx, x + 4, y + 4, w - 8, 7, 4); ctx.fillStyle = tc.c; ctx.fill(); rrect(ctx, x + w / 2 - 15, y + 12, 30, 22, 11); ctx.fillStyle = tc.d; ctx.fill(); emo(ctx, tc.e, x + w / 2, y + 23, 14);
+      tvZone('l_tm' + i, x, y, w, h, () => switchTeam(p), 18); }
     if (p === v) crown(ctx, x + 20, y + 18, 11);
     if (p.bot) { rrect(ctx, x + w - 40, y + 8, 32, 20, 10); ctx.fillStyle = 'rgba(6,18,52,.55)'; ctx.fill(); emo(ctx, '🤖', x + w - 24, y + 18, 14); }
   }
@@ -722,7 +751,10 @@ function drawLobby() {
   tvBtn('l_minus', PX + 6, BY + 6, 52, 44, '#64748b', '', 'minus', () => { if (removeBot()) lobbyUIAll(); }, 16);
   tvBtn('l_plus', PX + 178, BY + 6, 52, 44, '#8b5cf6', '', 'plus', () => { if (addBot()) lobbyUIAll(); }, 16);
   emo(ctx, '🤖', PX + 92, BY + 27, 24); txt(ctx, TR('بوتات: ') + bots, PX + 140, BY + 28, 15, '#fff', 'center', null);
-  tvBtn('l_start', PX + 252, BY, PW - 252, 58, ok ? '#6cc644' : '#8a8a92', TR('▶ يلا نلعب!'), null, tvStart, 22);
+  tvBtn('l_teams', PX + 246, BY + 2, 150, 52, teamMode ? '#ff8c42' : '#64748b', teamMode ? TR('🔴🔵 فرق') : TR('👤 فردي'), null, () => setTeams(!teamMode), 16);
+  if (teamMode) tvBtn('l_shuf', PX + 402, BY + 2, 52, 52, '#8b5cf6', '🔀', null, shuffleTeams, 18);
+  const sx = PX + (teamMode ? 462 : 406);
+  tvBtn('l_start', sx, BY, PX + PW - sx, 58, ok ? '#6cc644' : '#8a8a92', TR('▶ يلا نلعب!'), null, tvStart, 21);
   // ---- الحالة ----
   let msg;
   if (!room) msg = TR('عم نجهّز الغرفة…');
@@ -733,7 +765,7 @@ function drawLobby() {
   txt(ctx, warn ? TR('لازم يدخل لاعب واحد على الأقل من جواله') : !clicked ? TR('اضغط على الشاشة لتشغيل الصوت وملء الشاشة') : msg, PX + PW / 2, 528, warn ? 15 : 13, warn ? '#ffd23f' : 'rgba(255,255,255,.62)', 'center', null, 600);
 }
 
-const CTRL_ICON = { stick: 'joystick', tap: 'target', lr: 'previous', choice: 'menuGrid', draw: 'larger' };
+const CTRL_ICON = { stick: 'joystick', tap: 'target', lr: 'previous', choice: 'menuGrid', draw: 'larger', write: 'menuGrid' };
 // فيديو قصير بيوري كيف بتنلعب اللعبة (بنسخة الموقع بس)
 let introVid = null, introVidId = null;
 const CLIPS_OK = typeof PET_SHEETS === 'undefined' && /^https?:/.test(location.protocol);
@@ -791,8 +823,8 @@ function drawCount() {
 }
 const MEDAL = ['#ffd23f', '#d7dbe8', '#e09a5b'];
 function drawResult(g) {
-  const rs = party.res, n = rs.length;
-  const ph = Math.min(460, 130 + n * 46);
+  const rs = party.res, n = rs.length, tm = !!party.teamRes;
+  const ph = Math.min(460, 130 + n * 46) + (tm ? 58 : 0);
   const y0 = (H - ph) / 2;
   panel(ctx, 230, y0, 500, ph, 28, '#1d3f7a');
   if (gRibbon(ctx, 290, y0 - 30, 380, 62)) txt(ctx, TR('نتيجة ') + g.title, W / 2, y0 - 4, 22, '#fff', 'center', 'rgba(110,40,0,.9)');
@@ -810,6 +842,10 @@ function drawResult(g) {
     if (!gPill(ctx, 272, y - 15, 64, 28, 'Green')) { rrect(ctx, 272, y - 14, 64, 28, 14); ctx.fillStyle = '#6cc644'; ctx.fill(); } txt(ctx, '+' + r.pts, 304, y - 1, 18, '#fff', 'center', 'rgba(20,60,10,.8)');
     ctx.restore();
   });
+  if (tm && pt > n * 0.32) { const a = ease((pt - n * 0.32) * 2.5), yb = y0 + ph - 34; ctx.save(); ctx.globalAlpha = a;
+    for (const t of [0, 1]) { const x = t === 0 ? 484 : 256, tc = TEAMS[t], win = party.teamRes[t] > party.teamRes[1 - t]; rrect(ctx, x, yb - 22, 220, 44, 22); ctx.fillStyle = tc.d; ctx.fill(); rrect(ctx, x + 3, yb - 20, 214, 38, 19); ctx.fillStyle = tc.c; ctx.fill(); rrect(ctx, x + 10, yb - 17, 200, 11, 6); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fill();
+      txt(ctx, tc.e + ' ' + teamName(t) + '  +' + party.teamRes[t], x + 110, yb + 1, 17, '#fff', 'center', 'rgba(0,0,0,.35)', 210); if (win) crown(ctx, x + 18, yb - 22, 9); }
+    ctx.restore(); }
   if (party.aud && party.aud.voters) { const t = '👥 ' + TR('الجمهور: ') + party.aud.n + '/' + party.aud.voters + TR(' توقّعوا صح'); rrect(ctx, 340, y0 + 34, 280, 24, 12); ctx.fillStyle = 'rgba(6,18,52,.75)'; ctx.fill(); txt(ctx, t, W / 2, y0 + 46, 13, '#ffe58a', 'center', null); }
 }
 function drawScores() {
@@ -819,8 +855,9 @@ function drawScores() {
   const R = party.rounds, done = party.i + 1, dg = Math.min(22, 640 / R);
   for (let i = 0; i < R; i++) { const x = W / 2 + (i - (R - 1) / 2) * dg; circle(ctx, x, 90, i < done ? 6 : 4, i < done - 1 ? '#ffd23f' : i === done - 1 ? '#fff' : 'rgba(255,255,255,.2)'); }
   txt(ctx, done >= R ? TR('آخر جولة خلصت… مين البطل؟ 🥁') : TR('الجولة ') + done + TR(' من ') + R, W / 2, 112, 15, 'rgba(255,255,255,.75)', 'center', null, 600);
-  const rowH = Math.min(50, 390 / n), y0 = 130;
   const k = ease((pt - 0.3) / 1.3), m = ease((pt - 1.8) / 0.8);
+  if (teamMode) drawTeamCards(128, k);
+  const rowH = Math.min(50, (teamMode ? 330 : 390) / n), y0 = teamMode ? 196 : 130;
   const order = list.slice().sort((a, b) => lerp(a.prevRank, list.indexOf(a), m) - lerp(b.prevRank, list.indexOf(b), m));
   for (const p of order.reverse()) {
     const ni = list.indexOf(p), oi = p.prevRank != null ? p.prevRank : ni;
@@ -919,7 +956,41 @@ function drawLib(focus, picks, y0, alpha, zones) {
   });
   ctx.globalAlpha = 1;
 }
+function drawTeamCards(y, k) {
+  const lead = teamSc[0] === teamSc[1] ? -1 : teamSc[0] > teamSc[1] ? 0 : 1;
+  for (const t of [0, 1]) {
+    const tc = TEAMS[t], x = t === 0 ? 505 : 110, w = 345, h = 58, sc = Math.round(lerp(teamPrev[t], teamSc[t], k)), mem = [...players.values()].filter((p) => p.team === t);
+    rrect(ctx, x, y + 5, w, h, 18); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+    rrect(ctx, x, y, w, h, 18); const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, shade(tc.c, 0.12)); g.addColorStop(1, tc.d); ctx.fillStyle = g; ctx.fill();
+    if (lead === t) { rrect(ctx, x, y, w, h, 18); ctx.lineWidth = 4; ctx.strokeStyle = '#ffd23f'; ctx.stroke(); crown(ctx, x + w - 22, y + 4, 12); }
+    txt(ctx, tc.e + ' ' + teamName(t), x + w - 20, y + 20, 18, '#fff', 'right', 'rgba(0,0,0,.3)');
+    mem.forEach((p, i) => blob(ctx, x + w - 34 - i * 30, y + 44, 10, p.color, { noShadow: true, noTeam: true, happy: lead === t }));
+    title(ctx, String(sc), x + 62, y + h / 2 + 2, 36, '#fff', tc.d);
+  }
+  txt(ctx, TR('ضد'), 480, y + 29, 16, '#ffd23f', 'center', null);
+}
+function drawFinalTeams() {
+  const w = party.teamWin, col = w < 0 ? '#ffd23f' : TEAMS[w].c;
+  for (let i = 0; i < 3; i++) { const a = Math.sin(T * 0.7 + i * 2) * 0.35; ctx.save(); ctx.translate(W / 2 + (i - 1) * 220, -40); ctx.rotate(a); ctx.globalAlpha = 0.12; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(20, 0); ctx.lineTo(140, 620); ctx.lineTo(-140, 620); ctx.fill(); ctx.restore(); }
+  title(ctx, w < 0 ? TR('تعادل! 🤝') : TEAMS[w].e + ' ' + teamName(w) + TR(' ربح!'), W / 2, 62, 50, '#ffd23f', w < 0 ? '#1b2a57' : TEAMS[w].d);
+  const a = ease(pt * 1.5);
+  for (const t of [0, 1]) {
+    const tc = TEAMS[t], won = w === t || w < 0, cx = t === 0 ? 690 : 270, mem = [...players.values()].filter((p) => p.team === t), top = won ? 250 : 320;
+    const ph = (470 - top) * a;
+    rrect(ctx, cx - 190, 470 - ph + 6, 380, ph, 22); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+    rrect(ctx, cx - 190, 470 - ph, 380, ph, 22); const g = ctx.createLinearGradient(0, 470 - ph, 0, 470); g.addColorStop(0, shade(tc.c, 0.15)); g.addColorStop(1, tc.d); ctx.fillStyle = g; ctx.fill();
+    rrect(ctx, cx - 180, 470 - ph + 8, 360, 14, 7); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fill();
+    title(ctx, String(teamSc[t]), cx, 470 - ph + 52, 40, '#fff', tc.d);
+    txt(ctx, teamName(t), cx, 470 - ph + 88, 17, 'rgba(255,255,255,.9)', 'center', null);
+    const n = mem.length, gap = Math.min(76, 340 / Math.max(1, n));
+    mem.forEach((p, i) => { const x = cx + (i - (n - 1) / 2) * gap, jump = won ? Math.abs(Math.sin(T * 4 + i)) * 18 : 0, r = won ? 30 : 24, y = 470 - ph - r - 4 - jump;
+      blob(ctx, x, y, r, p.color, { happy: won, dead: !won && w >= 0 && false, noTeam: true, crown: won && w >= 0 && i === 0 && false });
+      namePill(ctx, p.name, x, y - r * 1.9, p.color, 12); });
+  }
+  if (pt > 2) { tvBtn('f_again', 250, 486, 220, 44, '#6cc644', TR('العب كمان'), 'forward', () => { toLobby(); openSelect(); }, 17); tvBtn('f_home', 490, 486, 220, 44, '#2ba5e8', TR('رجوع للبداية'), 'home', toLobby, 17); }
+}
 function drawFinal() {
+  if (teamMode && party.teamWin != null) return drawFinalTeams();
   const r = party.final || [];
   for (let i = 0; i < 3; i++) { const a = Math.sin(T * 0.7 + i * 2) * 0.35; ctx.save(); ctx.translate(W / 2 + (i - 1) * 220, -40); ctx.rotate(a); ctx.globalAlpha = 0.1; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(20, 0); ctx.lineTo(120, 620); ctx.lineTo(-120, 620); ctx.fill(); ctx.restore(); }
   ctx.globalAlpha = 1;
