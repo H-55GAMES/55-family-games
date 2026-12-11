@@ -510,7 +510,10 @@
 
   // يمين ويسار: نص الشاشة لكل جهة
   function lr(u) {
-    $app.innerHTML = topBar(tag(u.title)) + `<div class="stage"><div class="lr"><div id="bl" style="background:${me.color}"><img src="${IMG_UI.direction_left}" alt=""></div><div id="br" style="background:${me.color}"><img src="${IMG_UI.direction_right}" alt=""></div></div></div>`;
+    const V = !!u.vert, act = u.label ? `<div id="ba" class="lract">${esc(u.label)}</div>` : '';
+    $app.innerHTML = topBar(tag(u.title)) + `<div class="stage"><div class="lr${V ? ' vert' : ''}${act ? ' wact' : ''}"><div id="bl" style="background:${me.color}"><img src="${IMG_UI.direction_left}" alt=""></div>${act}<div id="br" style="background:${me.color}"><img src="${IMG_UI.direction_right}" alt=""></div></div></div>`;
+    const ba = document.getElementById('ba'); if (ba) { const hs = new Set(); const st = () => { ba.classList.toggle('on', hs.size > 0); input({ a: hs.size ? 1 : 0 }); };
+      on(ba, 'pointerdown', (e) => { e.preventDefault(); try { ba.setPointerCapture(e.pointerId); } catch {} hs.add(e.pointerId); vib(15); st(); }); const en = (e) => { if (hs.delete(e.pointerId)) st(); }; on(ba, 'pointerup', en); on(ba, 'pointercancel', en); }
     const bl = document.getElementById('bl'), br = document.getElementById('br');
     const held = { l: new Set(), r: new Set() };
     const upd = () => { const x = (held.r.size ? 1 : 0) - (held.l.size ? 1 : 0); bl.classList.toggle('on', held.l.size > 0); br.classList.toggle('on', held.r.size > 0); input({ x }); };

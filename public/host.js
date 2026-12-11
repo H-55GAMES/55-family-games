@@ -484,6 +484,7 @@ function draw() {
   if (['play', 'count'].includes(phase)) drawPauseBtn();
   if (tvMenu) drawTvMenu();
   if (newsOpen) { UIB = []; drawNews(); tvZone('newsX', 0, 0, W, H, () => { newsOpen = false; }); }
+  else if (labOpen && phase === 'lobby') { UIB = []; drawLab(); }
   if (tvFocusId && !UIB.some((b) => b.id === tvFocusId)) tvFocusId = null;
   if (!netOK) { ctx.fillStyle = 'rgba(242,84,91,.95)'; ctx.fillRect(0, H - 34, W, 34); txt(ctx, TR('انقطع الاتصال بالسيرفر… عم نحاول نرجع'), W / 2, H - 17, 17); }
 }
@@ -609,6 +610,7 @@ function tvMove(dx, dy) {
 }
 function tvBack() {
   if (newsOpen) { newsOpen = false; return; }
+  if (labOpen) { labOpen = false; return; }
   if (tvMenu) { closeTvMenu(); return; }
   if (phase === 'select') { if (sel.m !== 'menu') { sel = Object.assign({}, sel, { m: 'menu' }); sfx('tick'); } else { setPhase('lobby'); lobbyUIAll(); } return; }
   if (phase === 'play' || phase === 'count' || phase === 'intro') { openTvMenu(); return; }
@@ -721,6 +723,25 @@ function glassPanel(c, x, y, w, h, r) {
   c.fillStyle = 'rgba(255,215,106,.9)'; c.fillRect(x + w * 0.3, y, w * 0.4, 2); c.restore();
 }
 // زر زجاجي للوبي (نفس ستايل الجوال)
+// ---- قسم التجربة (صفحة التجربة بس): الألعاب الجديدة اللي لسا ما نزلت عالموقع ----
+const LAB_IDS = ['spin', 'dodge', 'tanks', 'knot', 'redlight', 'bridge', 'lumber', 'lava', 'snowball', 'chute', 'laser'];
+let labOpen = false;
+function labPlay(ids) { const list = ids.map((id) => GAMES.findIndex((g) => g.id === id)).filter((i) => i >= 0); if (!humans().length) { sfx('wrong'); tvWarnT = T; return; } labOpen = false; startParty(list); }
+function drawLab() {
+  ctx.fillStyle = 'rgba(8,4,28,.72)'; ctx.fillRect(0, 0, W, H);
+  glassPanel(ctx, 40, 22, 880, 496, 28);
+  title(ctx, '🧪 ' + TR('ألعاب جديدة للتجربة'), 480, 58, 30, '#ffd23f', '#2a1660');
+  txt(ctx, T - tvWarnT < 2.5 ? TR('لازم يدخل لاعب واحد على الأقل من جواله') : TR('اختار لعبة لتجربها لحالها، أو العبهم كلهم ورا بعض'), 480, 92, 13, T - tvWarnT < 2.5 ? '#ffd23f' : 'rgba(255,255,255,.75)', 'center', null, 700);
+  const ids = LAB_IDS.filter((id) => GAMES.some((g) => g.id === id)), cols = 4, cw = 196, ch = 108, gx = 480 - (cols * cw + (cols - 1) * 14) / 2;
+  ids.forEach((id, i) => { const g = GAMES.find((q) => q.id === id), x = gx + (i % cols) * (cw + 14), y = 110 + ((i / cols) | 0) * (ch + 12), key = 'lab_' + id;
+    const k = btnAnim(key, cw, ch); ctx.save(); ctx.translate(x + cw / 2, y + ch / 2); ctx.scale(k, k); ctx.translate(-x - cw / 2, -y - ch / 2);
+    ctx.save(); rrect(ctx, x, y, cw, ch, 16); ctx.clip(); try { ctx.drawImage(gameThumb(g.meta, 320, 180), x, y, cw, ch); } catch (e) { ctx.fillStyle = g.meta.c1; ctx.fillRect(x, y, cw, ch); } ctx.restore();
+    rrect(ctx, x, y, cw, ch, 16); ctx.lineWidth = hoverId === key || tvFocusId === key ? 4 : 2; ctx.strokeStyle = hoverId === key || tvFocusId === key ? '#ffd23f' : 'rgba(255,255,255,.35)'; ctx.stroke();
+    rrect(ctx, x + cw - 50, y + 6, 44, 20, 10); ctx.fillStyle = '#ff4d6d'; ctx.fill(); txt(ctx, TR('جديد'), x + cw - 28, y + 16, 11, '#fff', 'center', null);
+    ctx.restore(); tvZone(key, x, y, cw, ch, () => labPlay([id]), 16); });
+  lobBtn('lab_all', 300, 470, 240, 40, '▶ ' + TR('العبهم كلهم ورا بعض'), { fn: () => labPlay(ids), size: 16, fill: ['#7ff09a', '#18a558'] });
+  lobBtn('lab_x', 556, 470, 104, 40, '✕ ' + TR('سكّر'), { fn: () => { labOpen = false; }, size: 15 });
+}
 function lobBtn(id, x, y, w, h, label, o = {}) {
   const k = btnAnim(id, w, h) * (o.pulse ? 1 + Math.sin(T * 4) * 0.018 : 1);
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(k, k); ctx.translate(-x - w / 2, -y - h / 2);
@@ -745,6 +766,7 @@ function drawLobby() {
     if (!newsSeen()) { const q = 1 + Math.sin(T * 6) * 0.15; circle(ctx, b.x + b.w - 6, b.y + 4, 9 * q, '#ff4d6d'); txt(ctx, '!', b.x + b.w - 6, b.y + 5, 13, '#fff', 'center', null); } }
   drawModeBtn();
   if (typeof window.lammaBack === 'function') lobBtn('l_back', 312, 14, 120, 38, TR('↩ تغيير الجهاز'), { fn: window.lammaBack, size: 13 });
+  if (typeof TEST_BUILD !== 'undefined') lobBtn('l_lab', 442, 14, 176, 38, '🧪 ' + TR('جرّب الجديد') + ' (' + LAB_IDS.length + ')', { fn: () => { labOpen = true; sfx('ding'); }, size: 14, fill: ['#b18cff', '#6d3bff'] });
   if (typeof H55_IMG !== 'undefined' && H55_IMG.complete && H55_IMG.naturalWidth) { const lw = 132, lh = lw * H55_IMG.naturalHeight / H55_IMG.naturalWidth, lx = 936 - lw, ly = 30;
     txt(ctx, TR('من تطوير'), lx + lw / 2, 20, 11, 'rgba(255,255,255,.75)', 'center', null);
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4; ctx.drawImage(H55_IMG, lx, ly, lw, lh); ctx.restore(); }

@@ -693,6 +693,8 @@ function amPose(anim, t, pose, pt, lean, flip) {
   else if (pk === 'dig') { const e = (Math.sin(pt * 9) + 1) / 2; armTo('l', 222 + e * 24); armTo('r', 214 + e * 24); rot('Budy', 8 + e * 10); rot('Head', 6); }
   else if (pk === 'peek') { armTo('l', 150); rot('Arm_l_', -120); armTo('r', 132); rot('Arm_r_', -118); rot('Head', 6); }
   else if (pk === 'grip') { armTo('l', 200 + sn * 4); }
+  else if (pk === 'chute') { armTo('l', 72 + sn * 3); armTo('r', 108 - sn * 3); legTo('l', -100 + sn * 7); legTo('r', -80 - sn * 7); }
+  else if (pk === 'dive') { armTo('l', 18 + sn * 6); armTo('r', 162 - sn * 6); legTo('l', -60 + sn * 5); legTo('r', -120 - sn * 5); rot('Center', 10); }
   else if (pk === 'pump') { const e = po.p != null ? po.p : Math.abs(Math.sin(pt * 9)); armTo('l', 208 + e * 30); armTo('r', 202 + e * 30); rot('Budy', 4 + e * 10); }
 }
 // نقاط مهمة بالشاشة (الإيدين، الصدر، الضهر...) بعد آخر رسمة، لترسم الألعاب أغراض بالإيد

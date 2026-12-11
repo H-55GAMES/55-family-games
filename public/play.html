@@ -104,6 +104,9 @@ img.av{display:block;object-fit:contain;pointer-events:none}
 .lr div{flex:1;border-radius:26px;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -12px 0 rgba(0,0,0,.22),0 6px 0 rgba(0,0,0,.3);touch-action:none}
 .lr img{width:min(36vh,140px);pointer-events:none;filter:drop-shadow(0 4px 0 rgba(0,0,0,.25))}
 .lr div.on{transform:translateY(5px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.22),0 1px 0 rgba(0,0,0,.3)}
+.lr.vert{flex-direction:column}
+.lr.vert img{transform:rotate(90deg);width:min(24vh,110px)}
+.lr .lract{flex:1.1;background:linear-gradient(170deg,#ffe58a,#f3a51c);color:#3b2200;font-weight:900;font-size:min(7vh,30px);text-align:center}
 .opts{flex:1;display:flex;gap:10px;padding:10px;direction:ltr}
 .opt{flex:1;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(28px,12vh,54px);font-weight:900;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.3);box-shadow:inset 0 -12px 0 rgba(0,0,0,.22),0 6px 0 rgba(0,0,0,.3);touch-action:none;gap:2px}
 .opt small{font-size:26px;opacity:.9}

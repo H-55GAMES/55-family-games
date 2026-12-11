@@ -53,6 +53,17 @@ const GAME_META = [
   { id: 'dino', title: TR('الديناصور الدايخ'), emoji: '🦖', c1: '#c2410c', c2: '#86efac', tag: TR('سباق') },
   { id: 'bowling', title: TR('البولينغ البشري'), emoji: '🎳', c1: '#312e81', c2: '#f59e0b', tag: TR('أكشن') },
   { id: 'frogs', title: TR('الضفادع'), emoji: '🐸', c1: '#155e75', c2: '#4ade80', tag: TR('نجاة') },
+  { id: 'spin', title: TR('الدويرة'), emoji: '🎯', c1: '#2b1d5c', c2: '#ffd23f', tag: TR('توقيت') },
+  { id: 'dodge', title: TR('اهرب من الطابة'), emoji: '⚽', c1: '#7b5a3a', c2: '#ffb020', tag: TR('نجاة') },
+  { id: 'tanks', title: TR('حرب الدبابات'), emoji: '🪖', c1: '#3f5a2a', c2: '#a3e635', tag: TR('أكشن') },
+  { id: 'knot', title: TR('العقدة'), emoji: '🪢', c1: '#2f6b1f', c2: '#fbbf24', tag: TR('ضحك') },
+  { id: 'redlight', title: TR('ضو أحمر ضو أخضر'), emoji: '🚦', c1: '#7a5a20', c2: '#3ee08f', tag: TR('رد فعل') },
+  { id: 'bridge', title: TR('الجسر الزجاجي'), emoji: '🌉', c1: '#25124a', c2: '#bfe9ff', tag: TR('مغامرة') },
+  { id: 'lumber', title: TR('الحطّاب'), emoji: '🪓', c1: '#5d9a3e', c2: '#8b5a2b', tag: TR('سرعة') },
+  { id: 'lava', title: TR('الحمم الطالعة'), emoji: '🌋', c1: '#5a1a12', c2: '#ff7a1a', tag: TR('نجاة') },
+  { id: 'snowball', title: TR('حرب التلج'), emoji: '❄️', c1: '#5b7fb8', c2: '#ffffff', tag: TR('أكشن') },
+  { id: 'chute', title: TR('هبوط المظلات'), emoji: '🪂', c1: '#2b7bd0', c2: '#ffd23f', tag: TR('دقّة') },
+  { id: 'laser', title: TR('الليزر الدوّار'), emoji: '🔴', c1: '#120b2a', c2: '#ff3b5c', tag: TR('نجاة') },
 ];
 
 const _thumbCache = {};
