@@ -183,7 +183,7 @@ const R3D = (() => {
     labels.length = 0; const used = {};
     const D = (H * U / 2) / Math.tan((30 * Math.PI) / 360);
     for (const c of S.caps) {
-      const i = petIndex(c.av), name = PETS[i]; let key = c.o.name ? 'n:' + c.o.name : 'c:' + c.color + i; used[key] = (used[key] || 0) + 1; if (used[key] > 1) key += '#' + used[key];
+      const i = petBase(c.av), name = PETS[i]; let key = c.o.name ? 'n:' + c.o.name : 'c:' + c.color + i; used[key] = (used[key] || 0) + 1; if (used[key] > 1) key += '#' + used[key];
       const ch = getChar(key, name); if (!ch) continue; ch.seen = frame;
       const o = c.o, w = clamp(o.walk || 0, 0, 1), hpx = c.r * (o.headOnly ? 2.2 : 2.55), sc = (hpx * U) / ch.h;
       let X = (c.x - W / 2) * U, Y = 0, Z = (c.y - H / 2) * U;

@@ -124,3 +124,62 @@ function drawMonster(c, x, y, r, t, ci, lx = 0, ly = 0, sp = 1) {
   c.fillStyle = 'rgba(255,120,160,.5)'; for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * r * 0.62, r * 0.12, r * 0.12, r * 0.07, 0, 0, TAU); c.fill(); }
   c.restore(); INK_ON = o;
 }
+
+// سياج خشبي حوالين الساحة من كل الجهات (أعمدة + عارضتين)
+function woodFence(b, A, pad = 12) {
+  flNoINK(() => {
+    const x0 = A.x - pad, y0 = A.y - pad, x1 = A.x + A.w + pad, y1 = A.y + A.h + pad;
+    const rail = (ax, ay, bx, by) => { for (const [w, col] of [[9, '#4a2e17'], [5, '#b07a45']]) { b.strokeStyle = col; b.lineWidth = w; b.lineCap = 'round'; b.beginPath(); b.moveTo(ax, ay); b.lineTo(bx, by); b.stroke(); } };
+    const post = (x, y) => { b.fillStyle = 'rgba(0,0,0,.25)'; b.beginPath(); b.ellipse(x + 2, y + 4, 8, 3.5, 0, 0, TAU); b.fill(); rrect(b, x - 5, y - 26, 10, 28, 3); b.fillStyle = '#9a6535'; b.fill(); b.lineWidth = 2.5; b.strokeStyle = '#3b2412'; b.stroke(); b.fillStyle = '#c48a52'; b.fillRect(x - 3, y - 24, 2.5, 22); };
+    // فوق وتحت
+    for (const y of [y0, y1]) { rail(x0, y - 18, x1, y - 18); rail(x0, y - 8, x1, y - 8); for (let x = x0; x <= x1 + 1; x += 46) post(Math.min(x, x1), y); }
+    // يمين ويسار
+    for (const x of [x0, x1]) { rail(x, y0 - 18, x, y1 - 18); for (let y = y0 + 40; y < y1; y += 40) post(x, y); }
+  });
+}
+
+// ---------- أكل مرسوم (بدل الإيموجي) ----------
+const FOOD_OL = '#3a1d10';
+function foodShadow(c, x, y, w) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x, y, w, w * 0.3, 0, 0, TAU); c.fill(); }
+// كعكة عيد ميلاد: صحن، طابقين، كريمة سايلة، شموع بنار، كرز
+function drawCake(c, x, y, k, t, hp) {
+  flNoINK(() => { c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = FOOD_OL;
+    foodShadow(c, 0, 34, 62); c.beginPath(); c.ellipse(0, 30, 58, 14, 0, 0, TAU); c.fillStyle = '#e8eef5'; c.fill(); c.stroke(); c.beginPath(); c.ellipse(0, 28, 46, 9, 0, 0, TAU); c.fillStyle = '#ffffff'; c.fill();
+    const tier = (y0, w, h, body, cream) => {
+      c.beginPath(); c.moveTo(-w, y0); c.lineTo(-w, y0 + h); c.ellipse(0, y0 + h, w, w * 0.26, 0, Math.PI, 0, true); c.lineTo(w, y0); c.closePath(); c.fillStyle = body; c.fill(); c.stroke();
+      c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(-w + 4, y0 + h * 0.55, w * 2 - 8, 5);
+      c.beginPath(); c.ellipse(0, y0, w, w * 0.26, 0, 0, TAU); c.fillStyle = cream; c.fill(); c.stroke();
+      c.fillStyle = cream; for (let i = -w + 8; i < w - 4; i += 13) { const d = 6 + ((i * 7) % 9); c.beginPath(); c.moveTo(i - 5, y0 + 4); c.lineTo(i - 5, y0 + 4 + d); c.arc(i, y0 + 4 + d, 5, Math.PI, 0, true); c.lineTo(i + 5, y0 + 4); c.fill(); }
+    };
+    tier(-2, 44, 26, '#f9a8c9', '#fff6fb'); tier(-30, 30, 22, '#fcd2e2', '#ffffff');
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; circle(c, Math.cos(a) * 38, -2 + Math.sin(a) * 10 + 14, 2.2, ['#ffd23f', '#4dabff', '#3ee08f', '#ff4d6d'][i % 4]); }
+    const n = Math.max(0, Math.min(3, Math.ceil(hp / 7)));
+    for (let i = 0; i < 3; i++) { const cx = -14 + i * 14; rrect(c, cx - 3, -56, 6, 20, 2); c.fillStyle = ['#4dabff', '#ffd23f', '#3ee08f'][i]; c.fill(); c.lineWidth = 2; c.stroke(); c.fillStyle = '#fff'; c.fillRect(cx - 3, -50, 6, 3); if (i < n) { const f = 1 + Math.sin(t * 14 + i) * 0.15; c.fillStyle = '#ffb020'; c.beginPath(); c.ellipse(cx, -62, 4 * f, 7 * f, 0, 0, TAU); c.fill(); c.fillStyle = '#fff3a0'; c.beginPath(); c.ellipse(cx, -61, 2, 4, 0, 0, TAU); c.fill(); } }
+    c.lineWidth = 2.5; for (const [cx, cy] of [[-22, -34], [22, -34]]) { circle(c, cx, cy, 6, '#e11d48'); c.stroke(); circle(c, cx - 2, cy - 2, 2, 'rgba(255,255,255,.7)'); }
+    c.restore(); });
+}
+function drawWatermelon(c, x, y, k) {
+  flNoINK(() => { c.save(); c.translate(x, y); c.scale(k, k); c.lineWidth = 3; c.strokeStyle = FOOD_OL; foodShadow(c, 0, 12, 30);
+    c.beginPath(); c.arc(0, -4, 30, 0.15, Math.PI - 0.15); c.closePath(); c.fillStyle = '#3f9a4f'; c.fill(); c.stroke();
+    c.beginPath(); c.arc(0, -4, 25, 0.18, Math.PI - 0.18); c.closePath(); c.fillStyle = '#eafbd8'; c.fill();
+    c.beginPath(); c.arc(0, -4, 21, 0.2, Math.PI - 0.2); c.closePath(); c.fillStyle = '#ff4d6d'; c.fill();
+    c.fillStyle = '#2a1a12'; for (const [sx, sy] of [[-10, 2], [0, 7], [10, 2], [-4, 12], [6, 12]]) { c.beginPath(); c.ellipse(sx, sy - 4, 1.8, 3, 0, 0, TAU); c.fill(); }
+    c.restore(); });
+}
+function drawJuice(c, x, y, k) {
+  flNoINK(() => { c.save(); c.translate(x, y); c.scale(k, k); c.lineWidth = 3; c.strokeStyle = FOOD_OL; foodShadow(c, 0, 22, 22);
+    rrect(c, -16, -20, 32, 42, 5); c.fillStyle = '#ffb020'; c.fill(); c.stroke(); c.beginPath(); c.moveTo(-16, -20); c.lineTo(-10, -28); c.lineTo(10, -28); c.lineTo(16, -20); c.closePath(); c.fillStyle = '#ffd56a'; c.fill(); c.stroke();
+    circle(c, 0, 2, 10, '#ff8a00'); circle(c, -3, -1, 3, 'rgba(255,255,255,.7)'); c.fillStyle = '#3ee08f'; c.beginPath(); c.ellipse(5, -8, 5, 3, -0.6, 0, TAU); c.fill();
+    c.strokeStyle = FOOD_OL; c.lineWidth = 6; c.beginPath(); c.moveTo(6, -26); c.lineTo(10, -42); c.lineTo(18, -46); c.stroke(); c.strokeStyle = '#ff4d6d'; c.lineWidth = 3; c.stroke();
+    c.restore(); });
+}
+function drawSandwich(c, x, y, k) {
+  flNoINK(() => { c.save(); c.translate(x, y); c.scale(k, k); c.lineWidth = 3; c.strokeStyle = FOOD_OL; c.lineJoin = 'round'; foodShadow(c, 0, 16, 34);
+    const bread = (y0, top) => { c.beginPath(); c.moveTo(-32, y0 + 6); c.quadraticCurveTo(-32, y0 - (top ? 10 : 2), -20, y0 - (top ? 10 : 2)); c.lineTo(20, y0 - (top ? 10 : 2)); c.quadraticCurveTo(32, y0 - (top ? 10 : 2), 32, y0 + 6); c.closePath(); c.fillStyle = '#e8b56a'; c.fill(); c.stroke(); c.fillStyle = '#f7dca5'; c.fillRect(-26, y0 - (top ? 6 : 0), 52, 5); };
+    bread(12, false);
+    c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(-30, 4); c.lineTo(30, 4); c.lineTo(24, 12); c.lineTo(-24, 12); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#ff4d4d'; for (const cx of [-16, 0, 16]) { c.beginPath(); c.ellipse(cx, 1, 9, 4, 0, 0, TAU); c.fill(); c.stroke(); }
+    c.fillStyle = '#5cc46b'; c.beginPath(); c.moveTo(-34, -4); for (let i = -34; i < 34; i += 8) c.quadraticCurveTo(i + 4, 4, i + 8, -4); c.lineTo(32, -8); c.lineTo(-32, -8); c.closePath(); c.fill(); c.stroke();
+    bread(-15, true);
+    c.restore(); });
+}

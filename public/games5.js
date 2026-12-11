@@ -4,21 +4,32 @@
 // ============ الغميضة ============
 // واحد بيفتّش (عيونه مسكّرة وقت التخبية)، والباقي بيتخبّوا جوّا الشجيرات. بالعتمة، ضو البطارية بيكشف اللي برّا الشجر.
 const HIDE_BUSH = ['Bush_Yellow_Green_01', 'Bush_Yellow_Green_03'];
+// مخبأ: شجيرة، كومة قش، صناديق خشب، أو براميل
+function hideSpot(c, o, w) {
+  if (o.kind === 'bush' || !o.kind) { llProp(c, o.n, o.x + w, o.y + o.r * 0.7, 0.6, o.fl); return; }
+  flNoINK(() => { c.save(); c.translate(o.x + w, o.y); c.lineWidth = 3; c.strokeStyle = '#3b2412'; c.lineJoin = 'round';
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(4, 22, 44, 12, 0, 0, TAU); c.fill();
+    if (o.kind === 'hay') { c.fillStyle = '#e8b84a'; c.beginPath(); c.moveTo(-44, 22); c.quadraticCurveTo(-46, -30, 0, -38); c.quadraticCurveTo(46, -30, 44, 22); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(150,100,30,.55)'; c.lineWidth = 2; for (let i = -36; i <= 36; i += 9) { c.beginPath(); c.moveTo(i, 18); c.quadraticCurveTo(i * 0.7, -6, i * 0.35, -30); c.stroke(); } c.fillStyle = '#ffd56a'; c.beginPath(); c.ellipse(-12, -22, 12, 5, -0.4, 0, TAU); c.fill(); }
+    else if (o.kind === 'crate') { const box = (x, y, s2) => { rrect(c, x - s2 / 2, y - s2, s2, s2, 4); c.fillStyle = '#b8763c'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#3b2412'; c.stroke(); c.strokeStyle = '#7a4a22'; c.lineWidth = 3; c.beginPath(); c.moveTo(x - s2 / 2 + 5, y - s2 + 5); c.lineTo(x + s2 / 2 - 5, y - 5); c.moveTo(x + s2 / 2 - 5, y - s2 + 5); c.lineTo(x - s2 / 2 + 5, y - 5); c.stroke(); }; box(-22, 24, 44); box(22, 24, 44); box(0, -18, 40); }
+    else if (o.kind === 'barrel') { const br = (x, y) => { c.fillStyle = '#8a5428'; c.beginPath(); c.ellipse(x, y + 18, 18, 6, 0, 0, Math.PI); c.lineTo(x - 18, y - 22); c.ellipse(x, y - 22, 18, 6, 0, Math.PI, 0); c.closePath(); c.fill(); c.lineWidth = 3; c.strokeStyle = '#3b2412'; c.stroke(); c.strokeStyle = '#4b5263'; c.lineWidth = 4; for (const yy of [-12, 8]) { c.beginPath(); c.ellipse(x, yy, 18.5, 6, 0, 0, Math.PI); c.stroke(); } c.fillStyle = '#a8662f'; c.beginPath(); c.ellipse(x, y - 22, 16, 5, 0, 0, TAU); c.fill(); }; br(-20, 10); br(20, 12); br(0, -4); }
+    c.restore(); });
+}
 const Hide = {
   id: 'hide', controls: 'stick', label: TR('فتّش 🔦'),
   desc: TR('واحد منكم بيفتّش والباقي بيتخبّوا! وقت التخبية، اللي بيفتّش لازم يسكّر عيونه 🙈، والباقي بيركضوا لجوّا الشجيرات. بعدين بتعتم الدنيا، وهو بيدوّر بالبطارية: بيمسك اللي بيشوفه، وبيفتّش الشجيرات بالزر.'),
   hint: TR('إذا عم تتخبّى: ادخل جوّا شجيرة وضل ساكت. إذا عم تفتّش: دوّر بالضو، واضغط «فتّش» جنب الشجيرة'),
   init(ps) {
     this.ps = ps; this.n = ps.length; this.t = 0; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0));
-    this.A = { x: 40, y: 72, w: 880, h: 446 }; this.HT = 9; this.ST = 24;
+    this.A = { x: 14, y: 62, w: 932, h: 468 }; this.HT = 10; this.ST = 28;
     this.order = shuffle(ps.slice()); this.rounds = Math.min(this.n > 1 ? this.n : 1, 3); this.ri = -1;
     dropLayer('hide');
     // شجيرات (مخبأ) وشجر (عائق)
     const R = llRng((Math.random() * 1e6) | 0);
     this.bush = []; const tryAdd = (arr, r, pad) => { for (let k = 0; k < 60; k++) { const x = this.A.x + 50 + R() * (this.A.w - 100), y = this.A.y + 50 + R() * (this.A.h - 90); if ([...this.bush, ...(this.trees || [])].every((o) => Math.hypot(o.x - x, o.y - y) > o.r + r + pad)) { arr.push({ x, y, r, n: HIDE_BUSH[(R() * HIDE_BUSH.length) | 0], sh: 0, fl: R() < 0.5 }); return; } } };
-    this.trees = [];
-    for (let i = 0; i < 10; i++) tryAdd(this.bush, 34, 34);
-    for (let i = 0; i < 5; i++) tryAdd(this.trees, 20, 44);
+    // مخابئ مرتبة على شبكة (شجيرات، كومة قش، صناديق، براميل) وبيناتها شجر
+    this.trees = []; this.bush = []; const K = ['bush', 'bush', 'hay', 'crate', 'barrel', 'bush'];
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 6; q++) { const x = this.A.x + 85 + q * ((this.A.w - 170) / 5) + (R() - 0.5) * 50, y = this.A.y + 70 + r * ((this.A.h - 130) / 2) + (R() - 0.5) * 34; if (r === 1 && (q === 2 || q === 3)) continue; this.bush.push({ x, y, r: 36, kind: K[(R() * K.length) | 0], n: 'Bush_Yellow_Green_0' + (1 + ((R() * 5) | 0)), sh: 0, fl: R() < 0.5 }); }
+    for (let r = 0; r < 2; r++) for (let q = 0; q < 4; q++) { const x = this.A.x + 175 + q * ((this.A.w - 350) / 3) + (R() - 0.5) * 40, y = this.A.y + 150 + r * 190 + (R() - 0.5) * 20; if (this.bush.every((o) => Math.hypot(o.x - x, o.y - y) > 80)) this.trees.push({ x, y, r: 20 }); }
     this.obs = this.trees.map((o) => ({ t: 'c', x: o.x, y: o.y, r: o.r }));
     this.light = document.createElement('canvas'); this.light.width = 480; this.light.height = 270; this.lc = this.light.getContext('2d');
     this.nextRound();
@@ -28,8 +39,8 @@ const Hide = {
     this.ph = 'hide'; this.pt = 0; this.caught = 0;
     const sx = this.A.x + this.A.w / 2, sy = this.A.y + this.A.h / 2;
     this.bs = this.ps.map((p, i) => {
-      if (p === this.seeker) { const b = mkBody(p, sx, sy, 20); b.seek = true; return b; }
-      const a = (i / this.ps.length) * TAU; return mkBody(p, sx + Math.cos(a) * 120, sy + Math.sin(a) * 90, 18);
+      if (p === this.seeker) { const b = mkBody(p, sx, sy, 18); b.seek = true; return b; }
+      const a = (i / this.ps.length) * TAU; return mkBody(p, sx + Math.cos(a) * 120, sy + Math.sin(a) * 90, 16);
     });
     sfx('whoosh');
     for (const p of this.ps) vibe(p, p === this.seeker ? [300] : [60, 40, 60]);
@@ -94,17 +105,20 @@ const Hide = {
   draw(c) {
     const A = this.A;
     drawLayer(c, 'hide', (b) => {
-      llGround(b, 'forest', 11, 0, 0, W, H);
-      rrect(b, A.x - 8, A.y - 8, A.w + 16, A.h + 16, 30); b.fillStyle = '#f4ead2'; b.fill();
-      rrect(b, A.x, A.y, A.w, A.h, 24); b.fillStyle = '#6fae4f'; b.fill(); texFill(b, 't_grass', A.x, A.y, A.w, A.h, 24, 54, 0.05);
+      b.fillStyle = '#6fae4f'; b.fillRect(0, 0, W, H); texFill(b, 't_grass', 0, 0, W, H, 0, 54, 0.05);
+      flNoINK(() => { const Q = llRng(12); flBlotches(b, { x: 0, y: 0, w: W, h: H }, ['rgba(90,150,60,1)', 'rgba(130,190,90,1)'], 26, Q, 50, 140, 0.4);
+        b.strokeStyle = 'rgba(196,160,104,.85)'; b.lineWidth = 30; b.lineCap = 'round'; b.beginPath(); b.moveTo(-20, A.y + A.h * 0.5); b.bezierCurveTo(W * 0.3, A.y + A.h * 0.3, W * 0.6, A.y + A.h * 0.75, W + 20, A.y + A.h * 0.45); b.stroke(); b.beginPath(); b.moveTo(W * 0.5, A.y - 20); b.quadraticCurveTo(W * 0.45, H * 0.6, W * 0.52, H + 20); b.stroke();
+        b.strokeStyle = 'rgba(160,120,70,.35)'; b.lineWidth = 3; b.setLineDash([6, 10]); b.beginPath(); b.moveTo(-20, A.y + A.h * 0.5); b.bezierCurveTo(W * 0.3, A.y + A.h * 0.3, W * 0.6, A.y + A.h * 0.75, W + 20, A.y + A.h * 0.45); b.stroke(); b.setLineDash([]);
+        flTufts(b, { x: 0, y: 0, w: W, h: H }, 90, Q, '#4f8f3a', '#8fd16a'); flFlowers(b, { x: 0, y: 0, w: W, h: H }, 40, Q); });
+      woodFence(b, { x: 10, y: 40, w: W - 20, h: H - 46 }, 0);
       for (const o of this.trees) { b.fillStyle = 'rgba(0,0,0,.22)'; b.beginPath(); b.ellipse(o.x + 6, o.y + 8, o.r * 1.4, o.r * 0.6, 0, 0, TAU); b.fill(); }
     });
     // الشجر تحت الشخصيات، والشجيرات فوقهم (لتغطّي اللي جوّاها)
     for (const o of this.trees) llProp(c, 'Tree_Green_0' + (1 + (((o.x * 7) | 0) % 3)), o.x, o.y + 10, 0.42);
-    drawBodies(c, this.bs.filter((b) => b.alive && (b.seek || !this.inBush(b) || this.ph === 'end')), { over: (b) => { if (b.seek && this.ph === 'hide') emo(c, '🙈', b.x, b.y - b.r - 50, 30); if (b.seek && this.ph !== 'hide') emo(c, '🔦', b.x + (b.fx || 1) * 22, b.y - 6 + (b.fy || 0) * 14, 22); } });
+    drawBodies(c, this.bs.filter((b) => b.alive && (b.seek || !this.inBush(b) || this.ph === 'end')), { opt: (b) => (b.seek && this.ph === 'hide' ? { pose: 'peek', walk: 0 } : null), over: (b) => { if (b.seek && this.ph === 'hide') emo(c, '🙈', b.x, b.y - b.r - 50, 30); if (b.seek && this.ph !== 'hide') emo(c, '🔦', b.x + (b.fx || 1) * 22, b.y - 6 + (b.fy || 0) * 14, 22); } });
     for (const b of this.bs) if (b.caught) { c.globalAlpha = 0.55; blob(c, b.x, b.y, b.r, b.p.color, { dead: true, noShadow: true }); c.globalAlpha = 1; }
     if (this.ph === 'hide') for (const b of this.bs) if (b.alive && !b.seek && this.inBush(b)) { c.globalAlpha = 0.5; blob(c, b.x, b.y, b.r, b.p.color, { noShadow: true }); c.globalAlpha = 1; }
-    for (const o of this.bush) { const w = Math.sin(this.t * 40) * o.sh * 3; llProp(c, o.n, o.x + w, o.y + o.r * 0.6, 0.44, o.fl); }
+    for (const o of this.bush) hideSpot(c, o, Math.sin(this.t * 40) * o.sh * 3);
     // العتمة وقت التفتيش
     if (this.ph === 'seek') {
       const s = this.bs.find((q) => q.seek), L = this.lc, k = 0.5;
@@ -335,9 +349,7 @@ function drawCar5(c, b, o = {}) {
   const hx = b.x + Math.cos(ang) * -6, hy = b.y + Math.sin(ang) * -6;
   // نقصّ الرجلين: بيبان بس النص الفوقاني كأنه قاعد بالمقعد، وقدّامه حافة المقصورة
   const r = 18, cy2 = hy - 12, cut = cy2 + r * 0.62;
-  c.save(); c.beginPath(); c.rect(hx - 60, cy2 - 80, 120, cut - (cy2 - 80)); c.clip();
-  blob(c, hx, cy2, r, col, { noShadow: true, lx: Math.cos(ang), dead: o.dead, still: true, alpha: o.alpha });
-  c.restore();
+  blob(c, hx, cy2 - 2, r, col, { noShadow: true, ring: false, noTeam: true, part: 'upper', lx: Math.cos(ang), dead: o.dead, still: true, alpha: o.alpha, pose: o.dead ? null : 'drive', front: (q, P) => amWheel(q, P, performance.now() / 1000) });
   if (o.alpha != null) c.globalAlpha = o.alpha;
   c.strokeStyle = dk; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.ellipse(hx, cut - 2, r * 0.95, 4, 0, 0.15, Math.PI - 0.15); c.stroke(); c.lineCap = 'butt';
   // المقود قدّامه (بيلف مع السيارة)
@@ -457,8 +469,9 @@ const Park = {
 // ============ سباق الدفش على الطريق السريع ============
 const Highway = {
   id: 'highway', controls: 'stick', label: TR('ضربة 💥'),
-  desc: TR('كلكم عم تسوقوا بسرعة على طريق سريع بيتعرّج وبيضيق مع الوقت، وفي حجار بنص الطريق! ادفش غيرك ليطلع عن الطريق، وانتبه: إذا خبطت بحجر، أو طلعت عن الطريق، أو تأخّرت وطلعت من تحت الشاشة، بتخسر. آخر سيارة بتربح.'),
-  hint: TR('سوق لقدّام وضل عالطريق، ولفّ حوالين الحجار. الزر بيعطيك ضربة قوية 💥'),
+  desc: TR('كلكم عم تسوقوا بسرعة على طريق سريع بيتعرّج وبيضيق مع الوقت، وفي حجار بنص الطريق! الحجر متل الحيط: إذا خبطت فيه بتوقف سيارتك، ارجع لورا بزر «رجوع» ولفّ من جنبه. ادفش غيرك ليطلع عن الطريق. إذا طلعت عن الطريق أو تأخّرت وطلعت من تحت الشاشة بتخسر. آخر سيارة بتربح.'),
+  hint: TR('سوق لقدّام وضل عالطريق. إذا علقت بحجر ارجع لورا ولفّ من جنبه 🔙'),
+  ui() { return { layout: 'stick', label: TR('ضربة 💥'), label2: TR('رجوع 🔙') }; },
   init(ps) {
     this.ps = ps; this.n = ps.length; this.t = 0; this.endAt = null; this.scroll = 0; this.rocks = []; this.rt = 2.5;
     const n = ps.length; this.bs = ps.map((p, i) => { const b = mkBody(p, 480 - ((n - 1) * 52) / 2 + i * 52, 360 + (i % 2) * 44, 21); b.fx = 0; b.fy = -1; b.offT = 0; return b; });
@@ -478,10 +491,13 @@ const Highway = {
     // الطريق بيسحبك لورا إذا ما سقت لقدّام
     const drift = sp * 0.45;
     for (const b of this.bs) if (b.alive) b.y += drift * dt;
+    // زر الرجوع: السيارة بترجع لورا (لتحت) وبتقدر تلف
+    for (const b of this.bs) if (b.alive && b.p.in.b) { b.vy += 700 * dt; b.vx += clamp(b.p.in.x || 0, -1, 1) * 500 * dt; b.vy = Math.min(b.vy, 260); }
     stepBodies(this, dt, { acc: 980, fr: 0.08, dash: 560, A: { x: -200, y: 74, w: 1360, h: 4000 }, wallK: 0.3, onHit: () => { if (Math.random() < 0.3) sfx('honk'); } });
     for (const b of this.bs) {
-      if (!b.alive) continue; b.fy = -1 + (b.fy + 1) * 0.5;
-      if (this.rocks.some((r) => Math.hypot(r.x - b.x, r.y - b.y) < r.r + b.r - 6)) { this.crash(b, TR('خبطت بالحجر! 🪨')); continue; }
+      if (!b.alive) continue; b.fy = b.p.in.b ? 1 : -1 + (b.fy + 1) * 0.5;
+      // الحجر حيط: بيوقّف السيارة وبيدفشها لورا معه
+      for (const r of this.rocks) { const dx = b.x - r.x, dy = b.y - r.y, d = Math.hypot(dx, dy) || 1, m = r.r + b.r - 4; if (d < m) { const nx = dx / d, ny = dy / d; b.x = r.x + nx * m; b.y = r.y + ny * m; const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= vn * nx * 1.2; b.vy -= vn * ny * 1.2; } b.vx *= 0.5; if (!b.bumpT || this.t - b.bumpT > 0.6) { b.bumpT = this.t; sfx('hit'); shake(3); vibe(b.p, [60]); popEmo(b.x, b.y - 40, '💥'); } } }
       if (b.y > H - 8) { this.crash(b, TR('تأخّرت وطلعت من الشاشة! 🐢')); continue; }
       const out = Math.abs(b.x - this.center(b.y)) > w / 2 - 6;
       b.offT = out ? b.offT + dt : 0;
@@ -495,6 +511,7 @@ const Highway = {
     let tx = this.center(b.y - 90), ty = Math.min(b.y - 80, 300);
     // تفادى الحجار اللي قدّامه
     const rk = this.rocks.find((r) => r.y < b.y + 10 && r.y > b.y - 170 && Math.abs(r.x - b.x) < r.r + 34);
+    p.in.b = 0; if (b.bumpT && this.t - b.bumpT < 0.5) { p.in.b = 1; p.in.x = b.x < (rk ? rk.x : b.x) ? -1 : 1; return; }
     if (rk) { const side = b.x < rk.x ? -1 : 1, nx = rk.x + side * (rk.r + 46); tx = Math.abs(nx - this.center(b.y)) < w / 2 - 30 ? nx : rk.x - side * (rk.r + 46); steer(p, tx, b.y - 60, b.x, b.y, 0.04); return; }
     if (Math.abs(b.x - this.center(b.y)) > w * 0.3 || b.y > 400) { steer(p, tx, ty, b.x, b.y, 0.05); return; }
     ai.t = (ai.t || 0) - 1 / 60; if (ai.t <= 0 || !ai.tg || !ai.tg.alive) { const o2 = this.bs.filter((q) => q.alive && q !== b); ai.tg = o2.length ? pick(o2) : null; ai.t = rand(1.2, 2.5); }
@@ -604,10 +621,7 @@ const Arrows = {
     for (const b of this.bs) if (b.alive) { // خط التصويب
       c.save(); c.globalAlpha = 0.35; c.setLineDash([8, 8]); c.strokeStyle = b.p.color; c.lineWidth = 3; c.beginPath(); c.moveTo(b.x + Math.cos(b.aim) * 30, b.y + Math.sin(b.aim) * 30); c.lineTo(b.x + Math.cos(b.aim) * 110, b.y + Math.sin(b.aim) * 110); c.stroke(); c.restore();
     }
-    drawBodies(c, this.bs.filter((b) => b.alive && !(b.inv > 0 && ((b.inv * 10) | 0) % 2 && this.t > 1.6)), { over: (b) => {
-      const a = b.aim, bx = b.x + Math.cos(a) * 24, by = b.y + Math.sin(a) * 24;
-      c.strokeStyle = '#7a4a22'; c.lineWidth = 4; c.beginPath(); c.arc(bx - Math.cos(a) * 10, by - Math.sin(a) * 10, 16, a - 1.1, a + 1.1); c.stroke();
-      if (b.cd <= 0) this.drawArrow(c, bx + Math.cos(a) * 4, by + Math.sin(a) * 4, a, 22);
+    drawBodies(c, this.bs.filter((b) => b.alive && !(b.inv > 0 && ((b.inv * 10) | 0) % 2 && this.t > 1.6)), { opt: (b) => { const pull = clamp(1 - b.cd / 0.5, 0, 1); return { pose: { k: 'aim', a: b.aim, pull }, mood: null, front: (q, P) => amBow(q, P, b.aim, pull, b.cd <= 0) }; }, over: (b) => {
       for (let k = 0; k < 2; k++) txt(c, k < b.lives ? '♥' : '♡', b.x - 7 + k * 14, b.y + b.r + 16, 15, '#ff4d6d', 'center', null);
     } });
     txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 480, 32, 20, '#fff');
@@ -621,7 +635,7 @@ const Paint = {
   desc: TR('كل واحد معه لون! وين ما بتمشي بتلوّن الأرض بلونك، وفيك تلوّن فوق لون غيرك. الزر بيرمي سطل دهان كبير. بآخر الوقت، اللي لوّن أكتر مساحة بيربح.'),
   hint: TR('امشِ على الأماكن الفاضية ولوّن فوق ألوان غيرك. الزر = سطل دهان 🪣'),
   init(ps) {
-    this.ps = ps; this.t = 0; this.D = 45; this.g = new Int8Array(PT_C * PT_R).fill(-1); this.cnt = ps.map(() => 0); this.splats = [];
+    this.ps = ps; this.t = 0; this.D = 70; this.g = new Int8Array(PT_C * PT_R).fill(-1); this.cnt = ps.map(() => 0); this.splats = [];
     this.A = { x: PT_X, y: PT_Y, w: PT_C * PT_S, h: PT_R * PT_S };
     this.bs = spawnRing(ps, 480, PT_Y + (PT_R * PT_S) / 2, 330, 150, 18); this.bs.forEach((b, i) => { b.i = i; b.cd = 1; });
   },
@@ -663,7 +677,7 @@ const Paint = {
     INK_ON = o;
     c.lineWidth = 4; c.strokeStyle = '#3b2a1a'; c.strokeRect(PT_X, PT_Y, PT_C * PT_S, PT_R * PT_S);
     for (const s of this.splats) { if (s.t >= 1) { c.globalAlpha = Math.max(0, 1 - (s.t - 1) * 2.5); circle(c, s.tx, s.ty, 70 + (s.t - 1) * 60, s.col); c.globalAlpha = 1; continue; } const x = lerp(s.x, s.tx, s.t), y = lerp(s.y, s.ty, s.t) - Math.sin(s.t * Math.PI) * 70; emo(c, '🪣', x, y, 30); }
-    drawBodies(c, this.bs);
+    drawBodies(c, this.bs, { opt: (b) => (b.cd > 2.55 ? { pose: { k: 'throw', ph: (3 - b.cd) / 0.45 }, face: b.fx || 1 } : null) });
     hudTime(c, this.D - this.t);
     // نسبة كل لون
     const hc = hudC(c), tot = PT_C * PT_R; let x = 60; const order = this.ps.map((p, i) => i).sort((a, b) => this.cnt[b] - this.cnt[a]).slice(0, 4);

@@ -51,7 +51,7 @@ function drawBodies(c, bs, deco) {
     if (deco && deco.under) deco.under(b);
     if (b.dash > 0) { c.globalAlpha = 0.35; circle(c, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.r * 0.9, b.p.color); const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v; c.globalAlpha = 0.7; c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = 3; for (let k = -1; k <= 1; k++) { const ox = -uy * k * b.r * 0.6, oy = ux * k * b.r * 0.6, L = b.r * (1.6 + (k === 0 ? 0.8 : 0)); c.beginPath(); c.moveTo(b.x - ux * b.r * 1.1 + ox, b.y - uy * b.r * 1.1 + oy); c.lineTo(b.x - ux * (b.r * 1.1 + L) + ox, b.y - uy * (b.r * 1.1 + L) + oy); c.stroke(); } c.globalAlpha = 1; }
     const sp = Math.hypot(b.vx, b.vy); if (sp > 190 && Math.random() < 0.12) puff(b.x - b.vx * 0.04, b.y + b.r * 0.85, b.r * 0.9, 0.45);
-    blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name, bot: b.p.bot, dead: b.stun > 0.3, walk: sp / 200, dir: Math.atan2(b.fy || 0, b.fx || 0.0001), sy: 1 - (b.sq || 0) * 0.9, mood: b.dash > 0 ? 'angry' : (b.sq || 0) > 0.1 ? 'scared' : null });
+    blob(c, b.x, b.y, b.r, b.p.color, Object.assign({ lx: clamp(b.vx / 300, -1, 1), name: b.p.name, bot: b.p.bot, stun: b.stun > 0.3, dead: false, walk: sp / 200, dir: Math.atan2(b.fy || 0, b.fx || 0.0001), sy: 1 - (b.sq || 0) * 0.9, mood: b.dash > 0 ? 'angry' : (b.sq || 0) > 0.1 ? 'scared' : null }, deco && deco.opt ? deco.opt(b) : null));
     if (b.stun > 0.3) { const t = performance.now() / 260, o = INK_ON; INK_ON = false; for (let i = 0; i < 3; i++) { const a = t + i * 2.094, sx = b.x + Math.cos(a) * b.r * 0.9, sy = b.y - b.r * 1.9 + Math.sin(a) * b.r * 0.28; c.globalAlpha = Math.sin(a) > -0.3 ? 1 : 0.5; starPath(c, sx, sy, b.r * 0.22, a); c.fillStyle = '#ffd23f'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#a86b00'; c.stroke(); } c.globalAlpha = 1; INK_ON = o; }
     if (deco && deco.over) deco.over(b);
   }
@@ -74,7 +74,7 @@ function makeBallGame(o) {
   return {
     id: o.id, controls: 'stick', label: o.label, desc: o.desc, hint: TR('حرّك بالعصا، واضغط الزر لتشوط بقوة'),
     init(ps) {
-      this.t = 0; this.D = 60; this.A = { x: 50, y: 74, w: 860, h: 440 }; this.team = teamSplit(ps); this.score = [0, 0]; this.pause = 0; this.ps = ps;
+      this.t = 0; this.D = o.goals ? 300 : 60; this.A = { x: 50, y: 74, w: 860, h: 440 }; this.team = teamSplit(ps); this.score = [0, 0]; this.pause = 0; this.ps = ps;
       this.bs = ps.map((p) => mkBody(p, 0, 0, 20)); this.ball = { x: 480, y: 294, vx: 0, vy: 0, r: o.ballR, m: 0.5, dash: 0 }; this.reset();
     },
     reset() {
@@ -101,7 +101,7 @@ function makeBallGame(o) {
         if (ball.x > A.x + A.w - ball.r && !inMouth) { ball.x = A.x + A.w - ball.r; ball.vx = -Math.abs(ball.vx) * 0.85; }
         ball.x = clamp(ball.x, A.x - 40, A.x + A.w + 40);
       }
-      if (this.t >= this.D) { this.over = true; this.ranking = rankBy(this.ps, (p) => this.score[this.team[p.pid]]); }
+      if (this.t >= this.D || (o.goals && Math.max(...this.score) >= o.goals && this.pause <= 0.2)) { this.over = true; this.ranking = rankBy(this.ps, (p) => this.score[this.team[p.pid]]); }
     },
     bot(p) {
       const b = bodyOf(this, p); if (!b) return; const ball = this.ball, A = this.A, tm = this.team[p.pid];
@@ -138,19 +138,19 @@ function makeBallGame(o) {
         for (const s2 of [0, 1]) { const x = s2 ? A.x + A.w - 6 : A.x + 6, d = s2 ? -1 : 1; b.strokeRect(Math.min(x, x + d * 110), mid - 110, 110, 220); b.strokeRect(Math.min(x, x + d * 44), mid - 60, 44, 120); }
         [0, 1].forEach((s2) => { const x = s2 ? A.x + A.w : A.x - 30; rrect(b, x, mid - o.goalH / 2, 30, o.goalH, 6); b.fillStyle = TEAM_COL[s2 ? 0 : 1]; b.fill(); b.strokeStyle = 'rgba(255,255,255,.55)'; b.lineWidth = 1; for (let k = 6; k < o.goalH; k += 10) { b.beginPath(); b.moveTo(x, mid - o.goalH / 2 + k); b.lineTo(x + 30, mid - o.goalH / 2 + k); b.stroke(); } for (let k = 6; k < 30; k += 8) { b.beginPath(); b.moveTo(x + k, mid - o.goalH / 2); b.lineTo(x + k, mid + o.goalH / 2); b.stroke(); } });
       });
-      drawBodies(c, this.bs, { under: (b) => { c.lineWidth = 5; c.strokeStyle = TEAM_COL[this.team[b.p.pid]]; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.85, b.r, b.r * 0.35, 0, 0, TAU); c.stroke(); } });
+      drawBodies(c, this.bs, { opt: (b) => (b.dash > 0 ? { pose: { k: 'kick', ph: 1 - b.dash / 0.28 }, mood: null, face: this.ball.x - b.x } : null), under: (b) => { c.lineWidth = 5; c.strokeStyle = TEAM_COL[this.team[b.p.pid]]; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.85, b.r, b.r * 0.35, 0, 0, TAU); c.stroke(); } });
       const ball = this.ball; circle(c, ball.x, ball.y + ball.r * 0.8, ball.r * 0.9, 'rgba(0,0,0,.25)');
       circle(c, ball.x, ball.y, ball.r, o.ballCol); if (o.id === 'soccer') { circle(c, ball.x, ball.y, ball.r * 0.4, '#222'); }
       else { c.lineWidth = 3; c.strokeStyle = '#555'; c.beginPath(); c.arc(ball.x, ball.y, ball.r * 0.6, 0, TAU); c.stroke(); }
       panel(hudC(c), 360, 8, 240, 50, 25, 'rgba(0,0,0,.5)');
       txt(hudC(c), this.score[0], 410, 33, 30, TEAM_COL[0], 'center', null); txt(hudC(c), this.score[1], 550, 33, 30, TEAM_COL[1], 'center', null);
-      txt(hudC(c), Math.max(0, Math.ceil(this.D - this.t)), 480, 33, 20, '#fff', 'center', null);
+      txt(hudC(c), o.goals ? TR('أول فريق بيجيب ') + o.goals : Math.max(0, Math.ceil(this.D - this.t)), 480, 33, o.goals ? 15 : 20, '#fff', 'center', null);
       if (this.pause > 0) txt(c, TR('جوووول!'), 480, 290, 80 * back((1.6 - this.pause) * 3), '#ffd23f', 'center', '#2a1660');
     },
   };
 }
-const Soccer = makeBallGame({ id: 'soccer', label: TR('شوط ⚽'), acc: 900, fr: 0.06, ballFr: 0.4, ballR: 15, goalH: 150, field: '#1f7a3e', lines: 'rgba(255,255,255,.55)', stripes: true, ballCol: '#fff',
-  desc: TR('فريقين: الأحمر ضد الأزرق. دفّشوا الطابة لجوّا مرمى الفريق التاني! الزر بيعطيك اندفاعة قوية للشوط.') });
+const Soccer = makeBallGame({ id: 'soccer', label: TR('شوط ⚽'), acc: 900, fr: 0.06, ballFr: 0.4, ballR: 15, goalH: 150, field: '#1f7a3e', lines: 'rgba(255,255,255,.55)', stripes: true, ballCol: '#fff', goals: 5,
+  desc: TR('فريقين: الأحمر ضد الأزرق. دفّشوا الطابة لجوّا مرمى الفريق التاني! أول فريق بيجيب 5 أجوال بيربح. الزر بيعطيك اندفاعة قوية للشوط.') });
 // ============ أنا طابة جولف ============
 const GOLF_HOLES = [
   { tee: [120, 300], hole: [850, 300], walls: [[400, 70, 26, 200], [560, 330, 26, 190]], bumps: [[480, 300, 26]], sand: [[640, 110, 140, 90]], water: [] },
@@ -240,7 +240,9 @@ const Golf = {
     }
     for (const b of [...this.bs].sort((a, q) => a.y - q.y)) {
       if (b.done) { const s2 = 1 - b.sink; if (s2 > 0.05) blob(c, lerp(b.x, hx, b.sink), lerp(b.y, hy, b.sink), b.r * 1.5 * s2, b.p.color, { headOnly: true }); continue; }
-      circle(c, b.x + 2, b.y + 4, b.r * 1.15, 'rgba(0,0,0,.25)'); blob(c, b.x, b.y, b.r * 1.5, b.p.color, { headOnly: true, lx: clamp(b.vx / 400, -1, 1) });
+      // اللاعب جوّا طابة جولف بيضا، وراسه طالع من فوق
+      { const o = INK_ON; INK_ON = false; circle(c, b.x + 2, b.y + 5, b.r * 1.15, 'rgba(0,0,0,.25)'); c.save(); c.translate(b.x, b.y + 2); c.rotate(b.roll = (b.roll || 0) + b.vx * 0.0006); circle(c, 0, 0, b.r * 1.05, '#1e1e28'); circle(c, 0, 0, b.r * 0.95, '#f8fafc'); for (let k = 0; k < 7; k++) { const a = k * 0.9, rr = (k % 3) * 0.25 + 0.3; circle(c, Math.cos(a) * b.r * rr, Math.sin(a) * b.r * rr, b.r * 0.1, 'rgba(148,163,184,.55)'); } c.restore(); c.lineWidth = 3; c.strokeStyle = b.p.color; c.beginPath(); c.arc(b.x, b.y + 2, b.r * 1.15, 0, TAU); c.stroke(); INK_ON = o; }
+      blob(c, b.x, b.y - b.r * 0.7, b.r * 1.15, b.p.color, { headOnly: true, noShadow: true, lx: clamp(b.vx / 400, -1, 1) });
       txt(c, b.p.name + (b.strokes ? ' • ' + b.strokes : ''), b.x, b.y - 28, 12, '#fff');
     }
     panel(hudC(c), 400, 8, 160, 46, 23, 'rgba(0,0,0,.5)'); txt(hudC(c), '⛳ ' + (this.hi + 1) + '/3   ' + Math.max(0, Math.ceil(45 - this.ht)), 480, 32, 18, '#fff', 'center', null);
@@ -305,7 +307,7 @@ const Koth = {
   desc: TR('في تلّة عليها علم ذهبي، والعلم بينتقل كل شوي لتلة تانية. كل ما تضل فوق التلة بتجمع نقاط، وإذا كنت لحالك فوقها بتجمع أسرع. ادفش الباقي لتحت وكون ملك التلة!'),
   hint: TR('اطلع عالتلة اللي عليها العلم وضل فوقها، وادفش اللي بيطلع عليك'),
   init(ps) {
-    this.t = 0; this.D = 45; this.A = { x: 40, y: 70, w: 880, h: 450 }; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.ps = ps;
+    this.t = 0; this.D = 70; this.A = { x: 40, y: 70, w: 880, h: 450 }; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.ps = ps;
     dropLayer('koth'); this.hills = [[230, 190], [730, 190], [230, 410], [730, 410], [480, 300]]; this.hi = 4; this.z = { x: 480, y: 300, r: 100 }; this.zt = 12; this.HR = 104;
     this.obs = [[360, 150], [600, 150], [360, 450], [600, 450], [120, 300], [840, 300]].map(([x, y]) => ({ t: 'c', x, y, r: rand(20, 28) }));
     this.bs = spawnFree(ps, this.obs, this.A, 22);
@@ -425,11 +427,11 @@ const Potato = {
         rrect(b, o.x + 4, o.y + 3, o.w - 8, 7, 4); b.fillStyle = 'rgba(255,255,255,.25)'; b.fill();
       }
     });
-    drawBodies(c, this.bs, { over: (b) => {
-      if (b !== this.holder) return; const k = this.fuse / this.fuse0, sh = this.fuse < 2 ? rand(-2, 2) : 0;
-      circle(c, b.x + sh, b.y - b.r - 22, 14, k < 0.3 && ((this.t * 10) | 0) % 2 ? '#ef4444' : '#1f1f1f');
-      c.strokeStyle = '#c9a36b'; c.lineWidth = 3; c.beginPath(); c.moveTo(b.x + 8, b.y - b.r - 33); c.lineTo(b.x + 13, b.y - b.r - 42); c.stroke(); circle(c, b.x + 13, b.y - b.r - 43, 3 + Math.random() * 3, '#ffd23f');
-    } });
+    // اللي معه القنبلة ماسكها بإيديه قدّامه
+    drawBodies(c, this.bs, { opt: (b) => (b === this.holder ? { pose: 'push', mood: null, front: (q, P) => {
+      const k = this.fuse / this.fuse0, sh = this.fuse < 2 ? rand(-2, 2) : 0, x = (P.hl.x + P.hr.x) / 2 + P.fwd * 4 + sh, y = (P.hl.y + P.hr.y) / 2 - 8;
+      drawBomb(q, x, y, 13, k < 0.3 && ((this.t * 10) | 0) % 2);
+    } } : null) });
     txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 480, 34, 20, '#fff');
   },
 };
@@ -477,17 +479,29 @@ const Floor = {
     if ((!ahead || ahead.s === 2) && land && land.s === 0 && b.cd <= 0) p.in.a = 1;
   },
   draw(c) {
+    // بحر حمم تحت البلاطات، وصخر بركاني عالأطراف
+    drawLayer(c, 'floor-lava', (b) => flNoINK(() => {
+      const g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ff7a1a'); g.addColorStop(0.5, '#e2410f'); g.addColorStop(1, '#a3220a'); b.fillStyle = g; b.fillRect(0, 0, W, H);
+      const R = llRng(91); for (let i = 0; i < 40; i++) { b.fillStyle = R() < 0.5 ? 'rgba(120,20,5,.35)' : 'rgba(255,210,80,.28)'; b.beginPath(); b.ellipse(R() * W, R() * H, 30 + R() * 90, 10 + R() * 26, R() * 3, 0, TAU); b.fill(); }
+      b.strokeStyle = 'rgba(255,235,140,.55)'; b.lineWidth = 3; b.lineCap = 'round'; for (let i = 0; i < 26; i++) { let x = R() * W, y = R() * H; b.beginPath(); b.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (R() - 0.5) * 70; y += (R() - 0.5) * 40; b.lineTo(x, y); } b.stroke(); }
+      const rock = (x, y, r) => { b.fillStyle = 'rgba(0,0,0,.35)'; b.beginPath(); b.ellipse(x + 4, y + 8, r, r * 0.55, 0, 0, TAU); b.fill(); b.fillStyle = '#3a302c'; b.beginPath(); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU, q = r * (0.75 + R() * 0.3); b.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.62); } b.closePath(); b.fill(); b.lineWidth = 3; b.strokeStyle = '#1b1512'; b.stroke(); b.fillStyle = '#5a4b43'; b.beginPath(); b.ellipse(x - r * 0.2, y - r * 0.2, r * 0.45, r * 0.22, -0.3, 0, TAU); b.fill(); };
+      const ax = this.ox, ay = this.oy, aw = this.C * this.ts, ah = this.R * this.ts;
+      for (let x = -20; x < W + 40; x += 46) { rock(x + R() * 20, 14 + R() * 18, 30 + R() * 16); rock(x + R() * 20, H - 10 - R() * 16, 30 + R() * 16); }
+      for (let y = 40; y < H - 30; y += 50) { if (ax > 60) rock(14 + R() * 20, y, 26 + R() * 12); if (ax + aw < W - 60) rock(W - 14 - R() * 20, y, 26 + R() * 12); }
+      b.fillStyle = 'rgba(0,0,0,.25)'; rrect(b, ax - 4, ay + 6, aw + 8, ah + 8, 12); b.fill();
+    }));
+    { const o = INK_ON; INK_ON = false; for (let i = 0; i < 4; i++) { const x = 480 + Math.sin(this.t * 0.4 + i * 1.7) * 380, y = 270 + Math.cos(this.t * 0.33 + i) * 200, gl = c.createRadialGradient(x, y, 0, x, y, 160); gl.addColorStop(0, 'rgba(255,220,120,.22)'); gl.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = gl; c.fillRect(x - 160, y - 160, 320, 320); } INK_ON = o; }
     for (let i = 0; i < this.tiles.length; i++) {
       const tl = this.tiles[i]; if (tl.s === 2) continue;
       const x = this.ox + (i % this.C) * this.ts, y = this.oy + ((i / this.C) | 0) * this.ts;
       const sh = tl.s === 1 ? rand(-1.5, 1.5) * (1 - tl.k) : 0;
-      const base = tl.s === 1 ? (tl.k < 0.3 ? '#f87171' : '#fbbf24') : ((i + ((i / this.C) | 0)) % 2 ? '#38bdf8' : '#5aa8f8'), ts = this.ts;
+      const base = tl.s === 1 ? (tl.k < 0.3 ? '#ff6b3d' : '#c98a52') : ((i + ((i / this.C) | 0)) % 2 ? '#9c8f80' : '#8a7d6f'), ts = this.ts;
       rrect(c, x + 3 + sh, y + 9, ts - 6, ts - 6, 9); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill();
       rrect(c, x + 3 + sh, y + 6, ts - 6, ts - 6, 9); c.fillStyle = shade(base, -0.38); c.fill();
       const tg = c.createLinearGradient(x, y, x + ts, y + ts); tg.addColorStop(0, shade(base, 0.28)); tg.addColorStop(1, shade(base, -0.06));
       rrect(c, x + 3 + sh, y + 2, ts - 6, ts - 8, 9); c.fillStyle = tg; c.fill();
       { const o = INK_ON; INK_ON = false; rrect(c, x + 8 + sh, y + 6, ts - 22, 6, 3); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill(); circle(c, x + ts - 13 + sh, y + 10, 2.5, 'rgba(255,255,255,.7)'); INK_ON = o; }
-      if (tl.s === 1) { c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 12, y + 14); c.lineTo(x + 30, y + 30); c.lineTo(x + 22, y + 46); c.stroke(); }
+      if (tl.s === 1) { c.strokeStyle = tl.k < 0.4 ? 'rgba(255,220,120,.95)' : 'rgba(40,20,10,.55)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x + 12, y + 14); c.lineTo(x + 30, y + 30); c.lineTo(x + 22, y + 46); c.moveTo(x + 30, y + 30); c.lineTo(x + ts - 12, y + 22); c.stroke(); }
     }
     drawBodies(c, this.bs, { under: (b) => { if (b.dash > 0) circle(c, b.x, b.y + b.r + 6, b.r * 0.8, 'rgba(0,0,0,.3)'); } });
     txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 480, 32, 20, '#fff');
@@ -499,7 +513,7 @@ const Balloons = {
   id: 'balloons', controls: 'stick', label: TR('اندفاع ⚡'),
   desc: TR('البالونات طالعة من تحت! المسها لتفقعها: العادي بنقطة، الذهبي بـ3 نقاط، والشوكي بيوجعك وبينقص نقطتين. 40 ثانية.'),
   hint: TR('روح عالبالونات وفقّعها، وابعد عن الشوكي'),
-  init(ps) { this.t = 0; this.D = 40; this.A = { x: 30, y: 66, w: 900, h: 456 }; this.bs = spawnRing(ps, 480, 300, 280, 140, 21); this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.bl = []; this.sp = 0; this.ps = ps; },
+  init(ps) { this.t = 0; this.D = 60; this.A = { x: 30, y: 66, w: 900, h: 456 }; this.bs = spawnRing(ps, 480, 300, 280, 140, 21); this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.bl = []; this.sp = 0; this.ps = ps; },
   update(dt) {
     this.t += dt; this.sp -= dt;
     if (this.sp <= 0) { this.sp = rand(0.18, 0.4); const r = Math.random(); const type = r < 0.12 ? 2 : r < 0.27 ? 1 : 0; this.bl.push({ x: rand(60, 900), y: 540, vy: type === 1 ? rand(120, 170) : rand(55, 110), r: type === 1 ? 15 : 22, type, ph: rand(0, 6), col: pick(COLORS) }); }
@@ -524,15 +538,16 @@ const Balloons = {
     else if (best) { steer(p, best.x, best.y - 20, b.x, b.y, 0.25); if (bd > 160 && b.cd <= 0 && Math.random() < 0.02) p.in.a = 1; }
   },
   draw(c) {
-    const sky = c.createLinearGradient(0, 66, 0, 522); sky.addColorStop(0, '#60a5fa'); sky.addColorStop(1, '#fbcfe8'); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.fillStyle = sky; c.fill();
-    if (sprOK) { c.save(); rrect(c, this.A.x, this.A.y, this.A.w, this.A.h, 22); c.clip(); drawLayerRect(c, 'balloons-bg', (b) => scene(b, 'grass', 120), this.A.x, this.A.y, this.A.w, this.A.h); c.restore(); }
+    // السما كاملة عالشاشة (ما في إطار): اللاعبين طايرين فوق الغابة
+    const sky = c.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#60a5fa'); sky.addColorStop(1, '#fbcfe8'); c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    if (sprOK) drawLayer(c, 'balloons-full', (b) => scene(b, 'grass', 120));
     for (let i = 0; i < 5; i++) { const x = ((i * 230 + this.t * (12 + i * 4)) % 1100) - 80, y = 110 + i * 85; c.fillStyle = 'rgba(255,255,255,.75)'; circle(c, x, y, 26, 'rgba(255,255,255,.8)'); circle(c, x + 26, y - 10, 30, 'rgba(255,255,255,.8)'); circle(c, x + 56, y, 24, 'rgba(255,255,255,.8)'); }
     for (const o of this.bl) {
       c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(o.x, o.y + o.r); c.quadraticCurveTo(o.x + 6, o.y + o.r + 14, o.x, o.y + o.r + 28); c.stroke();
       if (o.type === 2) { circle(c, o.x, o.y, o.r, '#64748b'); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU + this.t; c.fillStyle = '#334155'; c.beginPath(); c.moveTo(o.x + Math.cos(a) * (o.r + 8), o.y + Math.sin(a) * (o.r + 8)); c.lineTo(o.x + Math.cos(a + 0.25) * o.r, o.y + Math.sin(a + 0.25) * o.r); c.lineTo(o.x + Math.cos(a - 0.25) * o.r, o.y + Math.sin(a - 0.25) * o.r); c.fill(); } }
       else { c.fillStyle = o.type === 1 ? '#facc15' : o.col; c.beginPath(); c.ellipse(o.x, o.y, o.r * 0.88, o.r, 0, 0, TAU); c.fill(); circle(c, o.x - o.r * 0.3, o.y - o.r * 0.35, o.r * 0.22, 'rgba(255,255,255,.55)'); if (o.type === 1) txt(c, '3', o.x, o.y + 1, 14, '#7c2d12', 'center', null); }
     }
-    drawBodies(c, this.bs);
+    const tt = this.t; drawBodies(c, this.bs, { opt: (b) => ({ pose: 'fly', noShadow: true, ring: false, lift: b.r * 0.3, behind: (q, P) => amWings(q, P, tt + b.r, b.p.color) }) });
     hudTime(c, this.D - this.t); scoreChips(c, this.ps, (p) => this.sc[p.pid]);
   },
 };
@@ -594,7 +609,7 @@ const Snake = {
       c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = shade(s.p.color, -0.25); c.lineWidth = 16; c.beginPath();
       for (let i = 0; i < tr.length; i += 2) i ? c.lineTo(tr[i], tr[i + 1]) : c.moveTo(tr[i], tr[i + 1]); c.stroke();
       c.strokeStyle = s.p.color; c.lineWidth = 11; c.stroke();
-      blob(c, s.x, s.y, 13, s.p.color, { noShadow: true, headOnly: true, lx: Math.cos(s.ang) * 0.5, dead: !s.alive });
+      blob(c, s.x, s.y, 17, s.p.color, { noShadow: true, headOnly: true, lx: Math.cos(s.ang) * 0.5, dead: !s.alive });
       if (s.alive) txt(c, s.p.name, s.x, s.y - 22, 13, '#fff');
       c.globalAlpha = 1;
     }
@@ -661,7 +676,7 @@ const Fishing = {
   id: 'fishing', controls: 'stick', label: TR('اصطاد 🎣'),
   desc: TR('حرّك صنارتك تحت المي، ولما تكون فوق سمكة اضغط «اصطاد»! كل سمكة إلها نقاط، والقرش أغلاها. انتبه من الجزمة القديمة 👢'),
   hint: TR('حرّك الصنارة بالعصا، واضغط الزر لما تكون فوق السمكة'),
-  init(ps) { this.t = 0; this.D = 45; this.ps = ps; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.bs = spawnRing(ps, 480, 300, 300, 120, 12); this.bs.forEach((b) => { b.lastA = 0; b.cd = 0; }); this.fish = []; for (let i = 0; i < 9; i++) this.addFish(); this.A = { x: 40, y: 120, w: 880, h: 400 }; },
+  init(ps) { this.t = 0; this.D = 70; this.ps = ps; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.bs = spawnRing(ps, 480, 300, 300, 120, 12); this.bs.forEach((b) => { b.lastA = 0; b.cd = 0; }); this.fish = []; for (let i = 0; i < 9; i++) this.addFish(); this.A = { x: 40, y: 120, w: 880, h: 400 }; },
   addFish() { const r = Math.random(); const f = r < 0.4 ? FISH[0] : r < 0.65 ? FISH[1] : r < 0.8 ? FISH[2] : r < 0.88 ? FISH[3] : FISH[4]; const dir = Math.random() < 0.5 ? 1 : -1; this.fish.push({ f, x: dir > 0 ? -30 : 990, y: rand(150, 500), dir, ph: rand(0, 6) }); },
   update(dt) {
     this.t += dt;
@@ -730,7 +745,7 @@ const Skate = {
       b.fillStyle = 'rgba(255,255,255,.4)'; b.beginPath(); b.ellipse(420, 270, 120, 14, -0.1, 0, TAU); b.fill(); }); });
     c.strokeStyle = 'rgba(14,116,144,.25)'; c.lineWidth = 2; c.setLineDash([10, 12]); c.beginPath(); c.ellipse(480, 300, 340, 170, 0, 0, TAU); c.stroke(); c.setLineDash([]);
     this.cps.forEach((cp, i) => { c.strokeStyle = '#334155'; c.lineWidth = 3; c.beginPath(); c.moveTo(cp.x, cp.y + 14); c.lineTo(cp.x, cp.y - 30); c.stroke(); c.fillStyle = i === 0 ? '#22c55e' : '#ef4444'; c.beginPath(); c.moveTo(cp.x, cp.y - 30); c.lineTo(cp.x + 26, cp.y - 22); c.lineTo(cp.x, cp.y - 14); c.fill(); txt(c, i === 0 ? '🏁' : i, cp.x + 10, cp.y - 22, 11, '#fff', 'center', null); });
-    drawBodies(c, this.bs, { over: (b) => { if (!b.done) { const cp = this.cps[b.cp % this.N]; c.strokeStyle = b.p.color; c.globalAlpha = 0.35; c.lineWidth = 2; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(cp.x, cp.y); c.stroke(); c.globalAlpha = 1; } } });
+    drawBodies(c, this.bs, { opt: () => ({ pose: 'skate', mood: null, lift: 3, front: (q, P) => amSkates(q, P) }), over: (b) => { if (!b.done) { const cp = this.cps[b.cp % this.N]; c.strokeStyle = b.p.color; c.globalAlpha = 0.35; c.lineWidth = 2; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(cp.x, cp.y); c.stroke(); c.globalAlpha = 1; } } });
     this.bs.forEach((b, i) => { const lap = Math.min(this.LAPS, Math.floor((b.cp - 1) / this.N) + 1); const x = 70 + i * 110; blob(c, x - 22, 31, 10, b.p.color, { noShadow: true }); txt(c, b.done ? '🏁' : lap + '/' + this.LAPS, x + 8, 31, 16, '#1e293b', 'center', null); });
   },
 };
@@ -741,7 +756,7 @@ const Basket = {
   id: 'basket', controls: 'lr',
   desc: TR('الفواكه عم تنزل من الشجرة! شيل السلة فوق راسك، وتحرّك يمين ويسار لتلمّها. النجمة الذهبية بـ3 نقاط، والحجر بيوجّع وبينقّص. 40 ثانية.'),
   hint: TR('استعمل ◀ ▶ لتلم الفواكه بسلتك'),
-  init(ps) { this.t = 0; this.D = 40; this.G = 488; this.CY = this.G - 86; this.ps = ps; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.it = []; this.sp = 0; this.bs = ps.map((p, i) => ({ p, x: ps.length > 1 ? 110 + (i * 740) / (ps.length - 1) : 480, vx: 0, stun: 0 })); },
+  init(ps) { this.t = 0; this.D = 60; this.G = 488; this.CY = this.G - 86; this.ps = ps; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0)); this.it = []; this.sp = 0; this.bs = ps.map((p, i) => ({ p, x: ps.length > 1 ? 110 + (i * 740) / (ps.length - 1) : 480, vx: 0, stun: 0 })); },
   update(dt) {
     this.t += dt; this.sp -= dt;
     if (this.sp <= 0) { this.sp = Math.max(0.12, 0.45 - this.t * 0.006) * rand(0.6, 1.3); const r = Math.random(); this.it.push({ x: rand(30, 930), y: 70, vy: rand(150, 230) + this.t * 3, type: r < 0.1 ? 1 : r < 0.25 ? 2 : 0, e: pick(FRUITS), rot: rand(-1, 1) }); }
@@ -767,12 +782,10 @@ const Basket = {
     const G = this.G; drawLayer(c, 'basket-bg', (b) => { b.fillStyle = '#7dd3fc'; b.fillRect(0, 0, W, H); if (scene(b, 'forest', 220, null, G + 4) === 'll') return; for (let x = -24; x < W + 48; x += 48) spr(b, 'grassTop', x, G + 11, 48, 48); texFill(b, 'pf_dirt', 0, G + 34, W, H, 0, 48); for (let i = 0; i < 14; i++) circle(b, i * 75 + 20, 30, 46, i % 2 ? '#166534' : '#15803d'); for (let i = 0; i < 14; i++) circle(b, i * 75 + 50, 10, 40, '#15803d'); });
     for (const o of this.it) { if (o.type === 2) { circle(c, o.x, o.y, 15, '#57534e'); circle(c, o.x - 4, o.y - 5, 5, '#78716c'); } else emo(c, o.type === 1 ? '⭐' : o.e, o.x, o.y, o.type === 1 ? 34 : 30); }
     for (const b of this.bs) {
-      const wob = Math.sin(this.t * 14 + b.x * 0.05) * Math.min(1, Math.abs(b.vx) / 300) * 3, Y = this.CY + wob;
+      const wob = Math.sin(this.t * 14 + b.x * 0.05) * Math.min(1, Math.abs(b.vx) / 300) * 3, Y = this.CY - 12 + wob;
       c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(b.x, this.G - 2, 26, 7, 0, 0, TAU); c.fill();
-      blob(c, b.x, this.G - 30, 21, b.p.color, { noShadow: true, lx: clamp(b.vx / 460, -1, 1), walk: Math.abs(b.vx) / 300, dead: b.stun > 0, bot: b.p.bot });
-      // ذراعين ماسكين السلة فوق الراس
-      c.strokeStyle = shade(b.p.color, -0.35); c.lineWidth = 5; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(b.x - 14, this.G - 46); c.lineTo(b.x - 30, Y + 20); c.moveTo(b.x + 14, this.G - 46); c.lineTo(b.x + 30, Y + 20); c.stroke(); c.lineCap = 'butt';
+      // الشخصية رافعة إيديها وماسكة السلة فوق راسها
+      blob(c, b.x, this.G - 30, 19, b.p.color, { noShadow: true, lx: clamp(b.vx / 460, -1, 1), walk: Math.abs(b.vx) / 300, stun: b.stun > 0, bot: b.p.bot, pose: b.stun > 0 ? null : 'hold' });
       c.fillStyle = '#c98a3c'; c.beginPath(); c.moveTo(b.x - 40, Y); c.lineTo(b.x + 40, Y); c.lineTo(b.x + 30, Y + 30); c.lineTo(b.x - 30, Y + 30); c.closePath(); c.fill();
       c.strokeStyle = '#7a4a1c'; c.lineWidth = 2; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(b.x + k * 14, Y + 2); c.lineTo(b.x + k * 10.5, Y + 29); c.stroke(); }
       for (let k = 0; k < 2; k++) { c.beginPath(); c.moveTo(b.x - 37 + k * 3, Y + 10 + k * 10); c.lineTo(b.x + 37 - k * 3, Y + 10 + k * 10); c.stroke(); }

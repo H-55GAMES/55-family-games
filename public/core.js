@@ -1,7 +1,7 @@
 // لمّة - أدوات مشتركة: رسم، جزيئات، أصوات
 'use strict';
 const W = 960, H = 540, TAU = Math.PI * 2;
-const COLORS = ['#ff4d6d', '#4dabff', '#ffd23f', '#3ee08f', '#b86bff', '#ff8c42', '#2de2e6', '#ff7eb6', '#a3e635', '#cfd8e3', '#8b5a3c', '#6366f1'];
+const COLORS = ['#ff4d6d', '#4dabff', '#ffd23f', '#3ee08f', '#b86bff', '#ff8c42', '#2de2e6', '#ff7eb6', '#a3e635', '#e8edf3', '#8b5a3c', '#3a3d4c'];
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
 const EMO_SPR = { '⭐': 'star', '🌟': 'star', '💣': 'p_bomb', '🪨': 'p_rock', '🌵': 'cactus1', '🐟': 'f_fish_blue', '🐠': 'f_fish_orange', '🐡': 'f_fish_pink', '🦈': 'f_fish_grey_long_a', '🦆': 's_duck_yellow',
   '🍎': 'food_apple', '🍌': 'food_banana', '🍒': 'food_cherries', '🍇': 'food_grapes', '🍊': 'food_orange', '🍉': 'food_watermelon', '🍓': 'food_strawberry', '🍐': 'food_pear', '🍋': 'food_lemon', '🍍': 'food_pineapple', '🥥': 'food_coconut',
@@ -307,6 +307,7 @@ function llOutside(b, o) {
   b.save(); hole(); llGround(b, o.bio, o.seed || 5); b.restore();
   if (o.frame !== false) { b.save(); hole(); rrect(b, x - 9, y - 3, w + 18, h + 18, r + 8); b.fillStyle = 'rgba(0,0,0,.2)'; b.fill(); b.restore(); b.save(); hole(); rrect(b, x - 9, y - 9, w + 18, h + 18, r + 8); b.fillStyle = '#f4ead2'; b.fill(); b.lineWidth = 4; b.strokeStyle = '#4a3423'; b.stroke(); b.restore(); rrect(b, x, y, w, h, r); b.lineWidth = 3; b.strokeStyle = '#4a3423'; b.stroke(); }
   llBorder(b, o.bio, (px, py) => px > x - 40 && px < x + w + 40 && py > y - 34 && py < y + h + 36, o.seed || 5);
+  if (o.night) { b.save(); hole(); b.fillStyle = 'rgba(14,18,52,.58)'; b.fillRect(0, 0, W, H); b.restore(); }
 }
 function grain(c, x, y, w, h, n, col, seed = 1) { let s = seed * 9301; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); c.fillStyle = col; for (let i = 0; i < n; i++) { const px = x + r() * w, py = y + r() * h, z = 1 + r() * 2.5; c.fillRect(px, py, z, z); } }
 
@@ -321,7 +322,8 @@ function animImg() {
   return _animImg;
 }
 function onAnimals(f) { if (typeof USE_PETS !== 'undefined' && USE_PETS) { petPrev(); const im = _prevImg; if (im && im.complete && im.naturalWidth) f(); else _avWait.push(f); return; } const im = animImg(); if (im && im.complete && im.naturalWidth) f(); else _avWait.push(f); }
-function normAv(av) { av = av || {}; return { a: av.a | 0, hat: av.hat != null ? av.hat | 0 : av.acc | 0 || 0, face: av.face | 0, fit: av.fit | 0 }; }
+function normAv(av) { av = av || {}; const o = { a: av.a | 0, hat: av.hat != null ? av.hat | 0 : av.acc | 0 || 0, face: av.face | 0, fit: av.fit | 0 }; const s = typeof amValid === 'function' && av.s ? amValid(av.s) : null; if (s) o.s = s; return o; }
+function avKey(av) { av = normAv(av); return [av.a, av.hat, av.face, av.fit, av.s ? av.s.join('.') : ''].join('_'); }
 const _chc = {};
 // وحدة الرسم: الشخصية بالكانفاس 160×200 ومركزها (80,112) = مركز اللاعب، ونصف القطر المرجعي 50
 function drawFit(c, F, color) {
@@ -413,9 +415,15 @@ function drawLimbs(c, P, color, side, rot, layer) {
   if (layer === 'arm') { c.save(); c.translate(side * 27, 10); c.rotate(rot); c.lineWidth = 5; c.strokeStyle = OUTLINE; c.beginPath(); c.ellipse(side * 4, 11, 9, 13, 0, 0, TAU); c.stroke(); c.fillStyle = P.dk; c.beginPath(); c.ellipse(side * 4, 11, 9, 13, 0, 0, TAU); c.fill(); c.fillStyle = color; c.beginPath(); c.ellipse(side * 4, 9, 7, 11, 0, 0, TAU); c.fill(); c.restore(); }
 }
 function charCanvas(av, color) { // صورة ثابتة كاملة (للجوال والصور)
-  av = normAv(av); const key = [av.a, av.hat, av.face, av.fit, color].join('|'); if (_chc[key]) return _chc[key];
-  if (USE_PETS && typeof R3D !== 'undefined' && R3D.portraits[PETS[petIndex(av)]]) {
-    const P = R3D.portraits[PETS[petIndex(av)]], cv = document.createElement('canvas'); cv.width = 160; cv.height = 200; const c = cv.getContext('2d');
+  av = normAv(av); const key = avKey(av) + '|' + color; if (_chc[key]) return _chc[key];
+  if (AM_IMG) { const S = AM_HD ? 3 : 2, cv = document.createElement('canvas'); cv.width = 160 * S; cv.height = 200 * S; const c = cv.getContext('2d'); c.scale(S, S); c.imageSmoothingQuality = 'high';
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(80, 178, 50, 13, 0, 0, TAU); c.fill(); c.strokeStyle = color; c.lineWidth = 6; c.beginPath(); c.ellipse(80, 178, 54, 15, 0, 0, TAU); c.stroke();
+    drawAM(c, av, 80, 180, 0.86, false, 'idle', 0.2, null, 0, color); return (_chc[key] = cv); }
+  if (RIG_IMG) { const cv = document.createElement('canvas'); cv.width = 160; cv.height = 200; const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(80, 168, 54, 15, 0, 0, TAU); c.fill(); c.strokeStyle = color; c.lineWidth = 7; c.beginPath(); c.ellipse(80, 168, 58, 17, 0, 0, TAU); c.stroke();
+    drawRig(c, petIndex(av), 80, 170, 1.32, false, 'idle', 0.3, null, null, color); return (_chc[key] = cv); }
+  if (USE_PETS && typeof R3D !== 'undefined' && R3D.portraits[PETS[petBase(av)]]) {
+    const P = R3D.portraits[PETS[petBase(av)]], cv = document.createElement('canvas'); cv.width = 160; cv.height = 200; const c = cv.getContext('2d');
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(80, 168, 54, 15, 0, 0, TAU); c.fill(); c.strokeStyle = color; c.lineWidth = 7; c.beginPath(); c.ellipse(80, 168, 58, 17, 0, 0, TAU); c.stroke();
     const vh = P.feet[1] - P.top[1], sc = 128 / vh, dw = P.cv.width * sc, top = 168 - vh * sc;
     c.drawImage(P.cv, 80 - P.feet[0] * sc, 168 - P.feet[1] * sc, dw, dw);
@@ -423,7 +431,7 @@ function charCanvas(av, color) { // صورة ثابتة كاملة (للجوال
     return (_chc[key] = cv);
   }
   if (USE_PETS) {
-    const im = petPrev(); if (!im) return null; const i = petIndex(av), M = PET_DATA.meta[PETS[i]], S = PET_DATA.size, pc = PET_DATA.pcols;
+    const im = petPrev(); if (!im) return null; const i = petBase(av), M = PET_DATA.meta[PETS[i]], S = PET_DATA.size, pc = PET_DATA.pcols;
     const cv = document.createElement('canvas'); cv.width = 160; cv.height = 200; const c = cv.getContext('2d');
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(80, 168, 54, 15, 0, 0, TAU); c.fill(); c.strokeStyle = color; c.lineWidth = 7; c.beginPath(); c.ellipse(80, 168, 58, 17, 0, 0, TAU); c.stroke();
     const vh = (M.feet[1] - M.top[1]) * S, sc = 122 / vh, dw = S * sc, top = 168 - vh * sc;
@@ -455,7 +463,8 @@ function drawMood(c, md, eyes, now) { // تعابير الوجه: معصّب، �
 }
 // ---------- شخصيات 3D مصوّرة (Cube Pets) ----------
 const USE_PETS = typeof PETS !== 'undefined';
-function nAnimals() { return USE_PETS ? PETS.length : ANIMALS.length; }
+function nAnimals() { return typeof AM !== 'undefined' ? AM_PRESETS.length : typeof RIG !== 'undefined' ? RIG.chars.length : USE_PETS ? PETS.length : ANIMALS.length; }
+function petBase(av) { const i = petIndex(av); return typeof RIG !== 'undefined' && RIG.chars[i] ? RIG.chars[i].base : i; }
 const _petImg = {}; const _petHooks = [];
 function petIndex(av) { const n = nAnimals(); return (((av && av.a) | 0) % n + n) % n; }
 function petImg(i) {
@@ -470,7 +479,394 @@ const PET_DIRS = [[2, 0], [1, 0], [0, 0], [1, 1], [2, 1], [3, 1], [4, 0], [3, 0]
 const USE_LL = typeof LL_NAMES !== 'undefined';
 const LL_IMG = [], LLP = { img: null };
 if (USE_LL) { LL_SHEETS.forEach((u, i) => { const im = new Image(); im.onload = () => { LL_IMG[i] = im; for (const k in _chc) delete _chc[k]; }; im.src = u; }); const pi = new Image(); pi.onload = () => { LLP.img = pi; if (typeof onLLProps === 'function') onLLProps(); }; pi.src = IMG_LL_PROPS; }
+// ---------- رسم الشخصيات بالعظام (قطع منفصلة) ----------
+let RIG_IMG = null; const RIG_W = []; const RIG_EX = {};
+if (typeof RIG !== 'undefined' && typeof document !== 'undefined') { const im = new Image(); im.onload = () => { RIG_IMG = im; for (const k in _chc) delete _chc[k]; if (typeof onRigReady === 'function') onRigReady(); }; im.src = RIG_ATLAS; RIG.bones.forEach(() => RIG_W.push([1, 0, 0, 1, 0, 0])); }
+function rigKey(arr, t) { // قيمة خطية بين المفاتيح
+  if (!arr || !arr.length) return null; if (t <= arr[0][0]) return arr[0]; const L = arr[arr.length - 1]; if (t >= L[0]) return L;
+  for (let i = 1; i < arr.length; i++) if (t < arr[i][0]) { const a = arr[i - 1], b = arr[i], k = (t - a[0]) / (b[0] - a[0] || 1), o = [t]; for (let j = 1; j < a.length; j++) o.push(a[j] + (b[j] - a[j]) * k); return o; }
+  return L;
+}
+const RIG_BN = {}; if (typeof RIG !== 'undefined') ['bone', 'pelvis_bone', 'neck_bone', 'hood_bone', 'head_bone', 'arm_bone', 'arm_bone2', 'arm2_bone2', 'leg1_bone', 'leg2_bone', 'tail_bone'].forEach((n) => (RIG_BN[n] = n));
+function rigPose(anim, t, ex) {
+  const A = RIG.anims[anim] || RIG.anims.idle, B = RIG.bones, W = RIG_W;
+  for (let i = 0; i < B.length; i++) {
+    const b = B[i], tl = A.b[i]; let r = b.r, x = b.x, y = b.y, sx = b.sx, sy = b.sy;
+    if (tl) { const R = rigKey(tl.r, t), T = rigKey(tl.t, t), S = rigKey(tl.s, t); if (R) r += R[1]; if (T) { x += T[1]; y += T[2]; } if (S) { sx *= S[1]; sy *= S[2]; } }
+    if (ex && ex[i]) { const e = ex[i]; r += e.r || 0; x += e.x || 0; y += e.y || 0; if (e.s) { sx *= e.s; sy *= e.s; } }
+    const rr = (r * Math.PI) / 180, ca = Math.cos(rr), sa = Math.sin(rr), la = ca * sx, lb = -sa * sy, lc = sa * sx, ld = ca * sy, w = W[i];
+    if (b.p < 0) { w[0] = la; w[1] = lb; w[2] = lc; w[3] = ld; w[4] = x; w[5] = y; }
+    else { const p = W[b.p]; w[0] = p[0] * la + p[1] * lc; w[1] = p[0] * lb + p[1] * ld; w[2] = p[2] * la + p[3] * lc; w[3] = p[2] * lb + p[3] * ld; w[4] = p[0] * x + p[1] * y + p[4]; w[5] = p[2] * x + p[3] * y + p[5]; }
+  }
+}
+// بيرسم الشخصية ci، القدمين عند (x,y)، s = حجم، flip = تطلّع يسار
+// تلوين لبس الشخصية بلون اللاعب (مرة وحدة لكل شخصية+لون)
+const RIG_TC = {};
+function rigTinted(ch, ci, color) {
+  const key = ci + '|' + color; if (RIG_TC[key]) return RIG_TC[key];
+  const out = (RIG_TC[key] = {}); if (!ch.t || !color || !/^#[0-9a-f]{6}$/i.test(color)) return out;
+  const [sh, tol, rS, rV] = ch.t, tr = parseInt(color.slice(1, 3), 16) / 255, tg = parseInt(color.slice(3, 5), 16) / 255, tb = parseInt(color.slice(5, 7), 16) / 255;
+  const mx = Math.max(tr, tg, tb), mn = Math.min(tr, tg, tb), tv = mx, ts = mx ? (mx - mn) / mx : 0; let th = 0;
+  if (mx !== mn) { th = mx === tr ? (tg - tb) / (mx - mn) : mx === tg ? 2 + (tb - tr) / (mx - mn) : 4 + (tr - tg) / (mx - mn); th = ((th * 60) + 360) % 360; }
+  for (const si in ch.a) for (const k in ch.a[si]) {
+    const at = ch.a[si][k]; if (!at[8] || out[at[0]]) continue; const rg = RIG.reg[at[0]];
+    const cv = document.createElement('canvas'); cv.width = rg[2]; cv.height = rg[3]; const q = cv.getContext('2d'); q.drawImage(RIG_IMG, rg[0], rg[1], rg[2], rg[3], 0, 0, rg[2], rg[3]);
+    let D; try { D = q.getImageData(0, 0, rg[2], rg[3]); } catch (e) { continue; } const d = D.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 8) continue; const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, M = Math.max(r, g, b), m = Math.min(r, g, b), v = M, sat = M ? (M - m) / M : 0;
+      let h = 0; if (M !== m) { h = M === r ? (g - b) / (M - m) : M === g ? 2 + (b - r) / (M - m) : 4 + (r - g) / (M - m); h = ((h * 60) + 360) % 360; }
+      let ok; if (sh < 0) ok = sat < 0.16 && v > 0.32 && v < 0.98; else { const dh = Math.abs(((h - sh + 540) % 360) - 180); ok = sat > 0.2 && v > 0.18 && dh < tol; }
+      if (!ok) continue;
+      let ns, nv; if (sh < 0) { ns = ts * 0.85 * Math.min(1, (v - 0.2) * 1.6); nv = Math.min(1, v * (0.45 + 0.6 * tv)); } else { ns = Math.min(1, sat * ts / rS); nv = Math.min(1, v * tv / rV); }
+      const H = th / 60, C = nv * ns, X = C * (1 - Math.abs((H % 2) - 1)), mm = nv - C; let R = 0, G = 0, B = 0;
+      if (H < 1) { R = C; G = X; } else if (H < 2) { R = X; G = C; } else if (H < 3) { G = C; B = X; } else if (H < 4) { G = X; B = C; } else if (H < 5) { R = X; B = C; } else { R = C; B = X; }
+      d[i] = (R + mm) * 255; d[i + 1] = (G + mm) * 255; d[i + 2] = (B + mm) * 255;
+    }
+    q.putImageData(D, 0, 0); out[at[0]] = cv;
+  }
+  return out;
+}
+const RIG_HEAD = new Set(['hood', 'head', 'nose', 'mouth', 'eye', 'eye2', 'eye_', 'eye_2', 'leaf']), RIG_LEGS = new Set(['leg', 'leg2']);
+function drawRig(c, ci, x, y, s, flip, anim, t, ex, alpha, color, part) {
+  if (!RIG_IMG) return false; const ch = RIG.chars[ci] || RIG.chars[0], A = RIG.anims[anim] || RIG.anims.idle, TC = rigTinted(ch, ci, color);
+  rigPose(anim, t, ex);
+  c.save(); c.translate(x, y); c.scale(flip ? -s : s, -s); if (alpha != null) c.globalAlpha *= alpha;
+  const o = typeof INK_ON !== 'undefined' ? INK_ON : false; if (o) INK_ON = false;
+  for (let si = 0; si < RIG.slots.length; si++) {
+    const sl = RIG.slots[si]; if (sl.n === 'shadow') continue; if (part === 'head' ? !RIG_HEAD.has(sl.n) : part === 'upper' ? RIG_LEGS.has(sl.n) : false) continue;
+    let key = sl.a; const st = A.s[si]; if (st) { let k = null; for (const e of st) if (e[0] <= t) k = e[1]; if (k !== null) key = k; }
+    const at = key && ch.a[si] && ch.a[si][key]; if (!at) continue;
+    const W = RIG_W[at[1]], ma = at[2], mb = at[3], mc = at[4], md = at[5], me = at[6], mf = at[7];
+    const A0 = W[0] * ma + W[1] * mb, B0 = W[2] * ma + W[3] * mb, C0 = W[0] * mc + W[1] * md, D0 = W[2] * mc + W[3] * md, E0 = W[0] * me + W[1] * mf + W[4], F0 = W[2] * me + W[3] * mf + W[5];
+    const rg = RIG.reg[at[0]], tc = TC[at[0]]; c.save(); c.transform(A0, B0, C0, D0, E0, F0); if (tc) c.drawImage(tc, 0, 0); else c.drawImage(RIG_IMG, rg[0], rg[1], rg[2], rg[3], 0, 0, rg[2], rg[3]); c.restore();
+  }
+  if (o) INK_ON = o; c.restore(); return true;
+}
+let _rigBI = null;
+function rigBone(n) { if (!_rigBI) { _rigBI = {}; RIG.bones.forEach((b, i) => (_rigBI[b.n] = i)); } return _rigBI[n] != null ? _rigBI[n] : -1; }
+// حركات إضافية فوق حركات الأصل: تلويح، دفش، فرحة، دوخة، زعل
+let RIG_HOLD = [160, 6, 56, 24, -80, -20, 46];
+function rigExtra(pose, t, w) {
+  for (const k in RIG_EX) delete RIG_EX[k]; const set = (n, o) => { const i = rigBone(n); if (i >= 0) RIG_EX[i] = Object.assign(RIG_EX[i] || {}, o); };
+  if (pose === 'cheer') { set('arm_bone', { r: -120 + Math.sin(t * 14) * 18 }); set('arm_bone2', { r: -120 + Math.sin(t * 14 + 1) * 18 }); set('arm2_bone2', { r: 60 + Math.sin(t * 14) * 15 }); }
+  else if (pose === 'hold') { const a = RIG_HOLD; set('arm_bone', { r: a[0], x: a[1], y: a[2] }); set('arm_bone2', { r: a[0], x: a[1] + a[3], y: a[2] }); set('arm2_bone2', { r: a[4], x: a[5], y: a[6] }); }
+  else if (pose === 'push') { set('arm_bone', { r: -70 }); set('arm_bone2', { r: -70 }); set('arm2_bone2', { r: 40 }); set('hood_bone', { r: -10 }); }
+  else if (pose === 'wave') { set('arm_bone', { r: -140 + Math.sin(t * 12) * 30 }); set('arm_bone2', { r: -140 + Math.sin(t * 12) * 30 }); }
+  else if (pose === 'dizzy') { set('hood_bone', { r: Math.sin(t * 9) * 14 }); set('bone', { r: Math.sin(t * 9 + 1) * 5 }); set('arm_bone', { r: Math.sin(t * 9) * 25 }); }
+  else if (pose === 'sad') { set('hood_bone', { r: -14, y: -2 }); set('arm_bone', { r: 15 }); set('arm_bone2', { r: 15 }); }
+  if (w) set('bone', { r: (RIG_EX[rigBone('bone')] && RIG_EX[rigBone('bone')].r || 0) - w * 6 }); // ميلان مع الركض
+  return RIG_EX;
+}
+function drawRigChar(c, x, y, r, color, av, o) {
+  const now = performance.now() / 1000, seed = o.seed != null ? o.seed : (hashStr(color) % 97) / 9, t = now + seed, w = clamp(o.walk || 0, 0, 1);
+  let an = 'idle', tt = t % RIG.anims.idle.d, pose = o.pose || null;
+  let hop = 0;
+  if (o.dead) { an = 'die2'; const k = (o.deadT != null ? o.deadT : 9); tt = Math.min(RIG.anims.die2.d, k); }
+  else if (o.stun) { an = 'die'; tt = 0.3; pose = 'dizzy'; }
+  else if (o.sad) { an = 'down'; tt = 0.3; pose = 'sad'; }
+  else if (o.happy) { an = 'jump'; tt = 0.2; pose = pose || 'cheer'; hop = Math.abs(Math.sin(t * 7)) * r * 0.35; }
+  else if (w > 0.15 && !o.still) { an = 'run'; tt = (t * (0.8 + w * 0.7)) % RIG.anims.run.d; }
+  else tt = (t * 1.0) % RIG.anims.idle.d;
+  if (o.mood === 'angry' && !pose) pose = 'push';
+  const prt = o.part || (o.headOnly ? 'head' : null), sc = (r * (prt === 'head' ? 2.5 : 2.7)) / 100, gy = prt === 'head' ? y + 64 * sc : y + r * 0.98, top = prt === 'head' ? y - 42 * sc : gy - r * 2.72 - hop;
+  c.save(); if (o.alpha != null) c.globalAlpha = o.alpha;
+  if (!o.noShadow && !prt) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x, gy - 1, r * 0.9, r * 0.28, 0, 0, TAU); c.fill(); }
+  if (!prt && o.ring !== false) { c.strokeStyle = color; c.lineWidth = Math.max(2.5, r * 0.14); c.beginPath(); c.ellipse(x, gy - 1, r * 1.0, r * 0.32, 0, 0, TAU); c.stroke(); }
+  const sy = o.sy || 1; c.translate(x, gy - hop); c.scale(1 / Math.sqrt(sy), sy);
+  const dx = o.dir != null ? Math.cos(o.dir) : (o.lx || 0);
+  drawRig(c, petIndex(av), 0, 0, sc, dx < -0.2, an, tt, rigExtra(pose, t, an === 'run' ? w : 0), null, color, prt);
+  c.restore();
+  return { gy, top };
+}
+// ---------- شخصيات Art Maker (قطع قابلة للتركيب) ----------
+// av.s = [شعر، قبعة، حواجب، عيون، تم، دقن، نظارة، بلوزة، بنطلون، حذا، كفوف، شنطة، لون البشرة، لون الشعر]
+const AM_CATS = ['hair', 'helmet', 'brow', 'eyes', 'mouth', 'beard', 'eyewear', 'top', 'bottom', 'boots', 'gloves', 'back'];
+const AM_SKIN = ['#f6d7c0', '#f2cdb3', '#e8b48f', '#d49a6a', '#b97a4c', '#8d5a36', '#5e3a22'];
+const AM_HAIR = ['#2b2523', '#5a3a26', '#8b5a2b', '#c58c4a', '#e9c46a', '#f1e7d0', '#b0b0b8', '#d94f4f', '#ff8fb8', '#5a7bd8', '#4cc38a', '#9b6bff'];
+const AM_REQ = { hair: 0, brow: 1, eyes: 1, mouth: 1 }; // اللي ما بينشالوا (الشعر بيقبل صلعة = 0)
+// 25 شخصية جاهزة
+const AM_PRESETS = [
+  [4, 0, 2, 3, 2, 0, 0, 12, 7, 3, 0, 0, 1, 1], [12, 4, 1, 1, 1, 0, 0, 22, 3, 5, 0, 0, 0, 4], [7, 0, 3, 5, 4, 0, 0, 3, 11, 8, 0, 2, 2, 0],
+  [20, 0, 4, 7, 3, 0, 0, 41, 20, 10, 0, 0, 1, 8], [2, 10, 5, 2, 5, 0, 0, 14, 9, 12, 0, 0, 4, 0], [15, 0, 6, 9, 6, 0, 16, 9, 14, 2, 0, 0, 0, 3],
+  [9, 55, 2, 12, 7, 0, 0, 37, 25, 4, 0, 0, 1, 2], [25, 0, 7, 4, 2, 3, 0, 5, 16, 6, 0, 0, 3, 1], [3, 15, 1, 15, 8, 0, 0, 8, 2, 14, 0, 0, 2, 9],
+  [28, 0, 8, 6, 9, 0, 0, 39, 31, 18, 0, 0, 0, 5], [11, 23, 3, 8, 1, 0, 0, 27, 4, 9, 0, 0, 5, 0], [18, 0, 9, 11, 10, 0, 20, 15, 18, 20, 0, 5, 1, 7],
+  [6, 14, 4, 13, 3, 0, 0, 24, 6, 11, 0, 0, 2, 3], [22, 0, 10, 10, 4, 0, 0, 53, 22, 16, 0, 0, 0, 2], [1, 52, 2, 14, 5, 0, 0, 36, 13, 7, 0, 0, 6, 0],
+  [26, 0, 5, 16, 6, 6, 0, 13, 28, 22, 0, 0, 3, 6], [14, 28, 6, 17, 7, 0, 0, 4, 10, 15, 0, 0, 1, 1], [30, 0, 7, 18, 2, 0, 29, 42, 34, 24, 0, 0, 0, 11],
+  [5, 9, 1, 19, 8, 0, 0, 60, 19, 26, 0, 0, 4, 1], [17, 0, 8, 20, 9, 0, 0, 23, 12, 3, 0, 20, 2, 10], [10, 47, 9, 2, 10, 0, 0, 45, 27, 5, 0, 0, 1, 4],
+  [24, 0, 10, 5, 1, 1, 0, 16, 5, 13, 0, 0, 5, 0], [8, 56, 3, 3, 3, 0, 0, 31, 15, 19, 0, 0, 0, 3], [19, 0, 2, 1, 4, 0, 0, 55, 21, 21, 0, 0, 2, 8],
+  [13, 36, 4, 9, 5, 0, 0, 20, 24, 23, 0, 0, 3, 2],
+  [16, 0, 6, 12, 2, 0, 13, 48, 30, 27, 0, 0, 2, 7], [21, 44, 1, 6, 9, 4, 0, 33, 35, 8, 0, 0, 5, 1], [27, 0, 3, 17, 7, 0, 0, 51, 40, 11, 0, 9, 0, 9],
+  [29, 18, 5, 8, 3, 0, 8, 26, 17, 28, 0, 0, 1, 0], [23, 0, 9, 14, 6, 0, 0, 57, 45, 30, 0, 12, 4, 6],
+];
+let AM_IMG = null;
+if (typeof AM !== 'undefined' && typeof document !== 'undefined') { const im = new Image(); im.onload = () => { AM_IMG = im; for (const k in _chc) delete _chc[k]; if (typeof onRigReady === 'function') onRigReady(); }; im.src = AM_ATLAS; }
+// أطلس عالي الدقة (×2، مكبّر بالذكاء) — للجوال: الشخصية الكبيرة والأيقونات
+let AM_HD = null; const AM_DPR = typeof window !== 'undefined' ? Math.min(3, Math.max(1, window.devicePixelRatio || 1)) : 1;
+function amLoadHD() {
+  if (AM_HD || typeof document === 'undefined' || amLoadHD.busy) return; amLoadHD.busy = 1; const im = new Image();
+  im.onload = () => { AM_HD = im; for (const k in _amTC) delete _amTC[k]; for (const k in _amTh) delete _amTh[k]; for (const k in _amIt) delete _amIt[k]; for (const k in _chc) delete _chc[k]; if (typeof onRigReady === 'function') onRigReady(); };
+  im.src = typeof AM_HD_SRC !== 'undefined' ? AM_HD_SRC : 'am_hd.webp';
+}
+function amSpec(av) {
+  const n = AM_PRESETS.length; if (av && Array.isArray(av.s) && av.s.length === 14) return av.s;
+  return AM_PRESETS[(((av && av.a) | 0) % n + n) % n];
+}
+function amValid(s) {
+  if (!Array.isArray(s) || s.length !== 14 || typeof AM === 'undefined') return null; const o = [];
+  for (let i = 0; i < 12; i++) { const c = AM_CATS[i], L = AM.cat[c]; let v = s[i] | 0; if (v < 0 || v > L.length || (v && !L[v - 1])) v = 0; if (!v && AM_REQ[c]) v = 1; o.push(v); }
+  o.push(clamp(s[12] | 0, 0, AM_SKIN.length - 1), clamp(s[13] | 0, 0, AM_HAIR.length - 1)); return o;
+}
+const _amP = {};
+function amParts(s) { // القطع مرتبة حسب ترتيب السلوتات
+  const k = s.join(','); if (_amP[k]) return _amP[k]; const by = {};
+  const put = (rows) => { for (const r of rows) by[r[0]] = r; };
+  put(AM.cat.base);
+  for (let i = 0; i < 12; i++) { const c = AM_CATS[i], v = s[i]; if (!v) continue; const e = AM.cat[c][v - 1]; if (!e) continue; put(c === 'hair' ? (s[1] ? e.h : e.n) : e); }
+  return (_amP[k] = Object.keys(by).map(Number).sort((a, b) => a - b).map((i) => by[i]));
+}
+const AM_W = []; const _amTC = {};
+function amRegion(ri, kind, col) { // نسخة ملوّنة من القطعة (بشرة/شعر = ضرب، لبس = تبديل اللون)
+  const H = AM_HD ? 2 : 1, key = ri + '|' + kind + '|' + col + '|' + H; if (_amTC[key]) return _amTC[key];
+  const r0 = AM.reg[ri], rg = [r0[0] * H, r0[1] * H, r0[2] * H, r0[3] * H], SRC = AM_HD || AM_IMG, cv = document.createElement('canvas'); cv.width = rg[2]; cv.height = rg[3]; const q = cv.getContext('2d');
+  q.drawImage(SRC, rg[0], rg[1], rg[2], rg[3], 0, 0, rg[2], rg[3]);
+  if (kind === 1 || kind === 2) { q.globalCompositeOperation = 'multiply'; q.fillStyle = col; q.fillRect(0, 0, rg[2], rg[3]); q.globalCompositeOperation = 'destination-in'; q.drawImage(SRC, rg[0], rg[1], rg[2], rg[3], 0, 0, rg[2], rg[3]); }
+  else if (kind === 3) {
+    const tc = AM.tint[ri]; if (tc && /^#[0-9a-f]{6}$/i.test(col)) try {
+      const D = q.getImageData(0, 0, rg[2], rg[3]), d = D.data, [sh, tol, rS, rV] = tc, tr = parseInt(col.slice(1, 3), 16) / 255, tg = parseInt(col.slice(3, 5), 16) / 255, tb = parseInt(col.slice(5, 7), 16) / 255;
+      const mx = Math.max(tr, tg, tb), mn = Math.min(tr, tg, tb), tv = mx, ts = mx ? (mx - mn) / mx : 0; let th = 0;
+      if (mx !== mn) { th = mx === tr ? (tg - tb) / (mx - mn) : mx === tg ? 2 + (tb - tr) / (mx - mn) : 4 + (tr - tg) / (mx - mn); th = ((th * 60) + 360) % 360; }
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 8) continue; const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, M = Math.max(r, g, b), m = Math.min(r, g, b), v = M, sat = M ? (M - m) / M : 0;
+        let h = 0; if (M !== m) { h = M === r ? (g - b) / (M - m) : M === g ? 2 + (b - r) / (M - m) : 4 + (r - g) / (M - m); h = ((h * 60) + 360) % 360; }
+        let ns, nv;
+        if (sh < 0) { if (!(sat < 0.16 && v > 0.3)) continue; ns = ts * 0.9 * Math.min(1, (v - 0.2) * 1.5); nv = Math.min(1, v * (0.4 + 0.65 * tv)); }
+        else { const dh = Math.abs(((h - sh + 540) % 360) - 180); if (!(sat > 0.2 && v > 0.18 && dh < tol)) continue; ns = Math.min(1, sat * ts / Math.max(0.2, rS)); nv = Math.min(1, v * tv / Math.max(0.25, rV)); }
+        const H = th / 60, C = nv * ns, X = C * (1 - Math.abs((H % 2) - 1)), mm = nv - C; let R = 0, G = 0, B = 0;
+        if (H < 1) { R = C; G = X; } else if (H < 2) { R = X; G = C; } else if (H < 3) { G = C; B = X; } else if (H < 4) { G = X; B = C; } else if (H < 5) { R = X; B = C; } else { R = C; B = X; }
+        d[i] = (R + mm) * 255; d[i + 1] = (G + mm) * 255; d[i + 2] = (B + mm) * 255;
+      }
+      q.putImageData(D, 0, 0);
+    } catch (e) {}
+  }
+  return (_amTC[key] = cv);
+}
+let AM_HOLD = [45, 113];
+const AM_NORUN = new Set(['fly', 'float', 'skate', 'sit', 'drive', 'pull', 'aim', 'ride']);
+// الوضعيات: زوايا بالعالم (0 = لورا، 90 = لفوق، 180 = لقدّام، -90 = لتحت). الشخصية بتطلّع لقدّام (-x)
+function amPose(anim, t, pose, pt, lean, flip) {
+  const A = AM.anims[anim] || AM.anims.idle, F = A.f, n = F.length, nb = AM.nb;
+  const u = clamp(t / (A.d || 1), 0, 1) * (n - 1), i0 = Math.min(n - 2, Math.floor(u)), k = u - i0, f0 = F[i0], f1 = F[i0 + 1];
+  for (let b = 0; b < nb; b++) { const w = AM_W[b] || (AM_W[b] = [1, 0, 0, 1, 0, 0]); for (let j = 0; j < 6; j++) w[j] = f0[b * 6 + j] + (f1[b * 6 + j] - f0[b * 6 + j]) * k; }
+  const G = AM.groups, P = G.pivot, BI = G.bi, LN = G.len, D2R = Math.PI / 180;
+  const rot = (g, deg) => { if (!deg) return; const pv = AM_W[P[g]], px = pv[4], py = pv[5], a = deg * D2R, ca = Math.cos(a), sa = Math.sin(a);
+    for (const b of G[g]) { const w = AM_W[b], x0 = w[0], y0 = w[1], x1 = w[2], y1 = w[3], ex = w[4] - px, ey = w[5] - py;
+      w[0] = ca * x0 - sa * y0; w[1] = sa * x0 + ca * y0; w[2] = ca * x1 - sa * y1; w[3] = sa * x1 + ca * y1; w[4] = px + ca * ex - sa * ey; w[5] = py + sa * ex + ca * ey; } };
+  const tip = (bn) => { const w = AM_W[BI[bn]], L = LN[bn] || 0; return [w[4] + w[0] * L, w[5] + w[1] * L]; };
+  const norm = (d) => ((d % 360) + 540) % 360 - 180;
+  const armTo = (sd, deg) => { const pv = AM_W[P['Shoulder_' + sd]], h = tip('Arm_' + sd + '_'); rot('Shoulder_' + sd, norm(deg - Math.atan2(h[1] - pv[5], h[0] - pv[4]) / D2R)); };
+  const legTo = (sd, deg) => { const pv = AM_W[P['leg_' + sd]], f = AM_W[BI['Foot_' + sd]]; rot('leg_' + sd, norm(deg - Math.atan2(f[5] - pv[5], f[4] - pv[4]) / D2R)); };
+  const shift = (dx, dy) => { for (let b = 0; b < nb; b++) { AM_W[b][4] += dx; AM_W[b][5] += dy; } };
+  const pk = pose && typeof pose === 'object' ? pose.k : pose, po = pose && typeof pose === 'object' ? pose : {}, sn = Math.sin(pt * 3);
+  if (lean) rot('Center', lean);
+  if (pk === 'cheer') { armTo('l', 62 + Math.sin(pt * 14) * 16); armTo('r', 118 + Math.sin(pt * 14 + 1) * 16); }
+  else if (pk === 'hold') { armTo('l', AM_HOLD[0]); armTo('r', AM_HOLD[1]); }
+  else if (pk === 'push') { armTo('l', 186); armTo('r', 176); rot('Head', 8); }
+  else if (pk === 'wave') armTo('l', 62 + Math.sin(pt * 12) * 25);
+  else if (pk === 'dizzy') { rot('Head', Math.sin(pt * 9) * 12); rot('Budy', Math.sin(pt * 9 + 1) * 4); }
+  else if (pk === 'sad') { rot('Head', 12); armTo('l', -95); armTo('r', -85); }
+  else if (pk === 'aim') { // قوس: الإيد الأمامية لجهة الهدف، والتانية بتشد الوتر
+    const a = po.a || 0, th = Math.atan2(-Math.sin(a), Math.cos(a) * (flip ? -1 : 1)) / D2R, pull = clamp(po.pull || 0, 0, 1);
+    armTo('r', th); armTo('l', th - 8); rot('Arm_l_', -150 * pull); rot('Head', clamp(norm(th - 180), -25, 25) * 0.4);
+  }
+  else if (pk === 'drive') { armTo('l', 200 + Math.sin(pt * 2) * 4); armTo('r', 196 - Math.sin(pt * 2) * 4); rot('Arm_l_', -25); rot('Arm_r_', -25); }
+  else if (pk === 'fly') { const fl = Math.sin(pt * 10); legTo('l', -62 + fl * 6); legTo('r', -74 - fl * 6); armTo('l', 8 + fl * 14); armTo('r', 172 - fl * 14); rot('Center', 6); }
+  else if (pk === 'float') { legTo('l', -100 + sn * 9); legTo('r', -76 - sn * 9); armTo('l', -28 + sn * 12); armTo('r', -152 - sn * 12); rot('Center', sn * 4); }
+  else if (pk === 'throw') { const ph = clamp(po.ph || 0, 0, 1), d = ph < 0.35 ? -100 + (160 * ph) / 0.35 : 60 + (150 * (ph - 0.35)) / 0.65; armTo('l', d); armTo('r', -60); rot('Budy', ph < 0.35 ? -8 * (ph / 0.35) : 10); }
+  else if (pk === 'kick') { const ph = clamp(po.ph || 0, 0, 1), e = Math.sin(ph * Math.PI); legTo('l', -90 - 70 * e); legTo('r', -80); armTo('l', -40); armTo('r', -150 + 40 * e); }
+  else if (pk === 'pull') { rot('Center', -14 + Math.sin(pt * 6) * 3); armTo('l', 192); armTo('r', 186); legTo('l', -120); legTo('r', -70); }
+  else if (pk === 'skate') { const g = Math.sin(pt * 2.4); legTo('l', -112 - g * 14); legTo('r', -66 - g * 14); armTo('l', -10 + g * 18); armTo('r', -170 + g * 18); rot('Center', 9); }
+  else if (pk === 'sit') { legTo('l', 186); legTo('r', 176); shift(0, -28); armTo('l', -70); armTo('r', -110); }
+  else if (pk === 'ride') { legTo('l', -60); legTo('r', -120); shift(0, -16); armTo('l', 200); armTo('r', 196); }
+  else if (pk === 'balance') { armTo('l', 6 + sn * 12); armTo('r', 174 + sn * 12); rot('Center', sn * 5); }
+  else if (pk === 'sack') { armTo('l', 105); rot('Arm_l_', 70); }
+  else if (pk === 'jump') { legTo('l', -40); legTo('r', -55); armTo('l', 70); armTo('r', 115); }
+  else if (pk === 'dig') { const e = (Math.sin(pt * 9) + 1) / 2; armTo('l', 222 + e * 24); armTo('r', 214 + e * 24); rot('Budy', 8 + e * 10); rot('Head', 6); }
+  else if (pk === 'peek') { armTo('l', 150); rot('Arm_l_', -120); armTo('r', 132); rot('Arm_r_', -118); rot('Head', 6); }
+  else if (pk === 'grip') { armTo('l', 200 + sn * 4); }
+  else if (pk === 'pump') { const e = po.p != null ? po.p : Math.abs(Math.sin(pt * 9)); armTo('l', 208 + e * 30); armTo('r', 202 + e * 30); rot('Budy', 4 + e * 10); }
+}
+// نقاط مهمة بالشاشة (الإيدين، الصدر، الضهر...) بعد آخر رسمة، لترسم الألعاب أغراض بالإيد
+let AM_PT = null;
+function amPoints(x, y, s, flip) {
+  const BI = AM.groups.bi, LN = AM.groups.len, fx = flip ? -s : s;
+  const S = (wx, wy) => ({ x: x + fx * wx, y: y - s * wy });
+  const tip = (bn) => { const w = AM_W[BI[bn]], L = LN[bn] || 0; return S(w[4] + w[0] * L, w[5] + w[1] * L); };
+  const at = (bn, dx = 0, dy = 0) => { const w = AM_W[BI[bn]]; return S(w[4] + dx, w[5] + dy); };
+  return (AM_PT = { hl: tip('Arm_l_'), hr: tip('Arm_r_'), chest: at('Budy', 0, 18), back: at('Back'), head: at('Head', -4, 26), pelvis: at('Pelvis'), fl: at('Foot_l'), fr: at('Foot_r'), s, flip, fwd: flip ? 1 : -1 });
+}
+const AM_HEADS = new Set(['head', 'Mouth', 'eye', 'beard', 'brow', 'hair', 'helmet_hair', 'helmet_', 'eyewear', 'helmet', 'helmet_back', 'hair_long']);
+const AM_LEGS = new Set(['leg_l', 'leg_r', 'boots_l', 'boots_r', 'bottom_l', 'bottom_r']);
+// بيرسم الشخصية: القدمين عند (x,y)، s = حجم (وحدة الهيكل)، flip = تطلّع يمين
+function drawAM(c, av, x, y, s, flip, anim, t, pose, pt, color, part, lean, hk) {
+  if (!AM_IMG) return false; const sp = amSpec(av), parts = amParts(sp), skin = AM_SKIN[sp[12]] || AM_SKIN[1], hair = AM_HAIR[sp[13]] || AM_HAIR[0];
+  amPose(anim, t, pose, pt || 0, lean, flip); const PT = amPoints(x, y, s, flip);
+  if (hk && hk.behind) { c.save(); hk.behind(c, PT); c.restore(); }
+  c.save(); c.translate(x, y); c.scale(flip ? -s : s, -s);
+  const o = typeof INK_ON !== 'undefined' ? INK_ON : false; if (o) INK_ON = false;
+  for (const r of parts) {
+    const sn = AM.slots[r[0]]; if (part === 'head' ? !AM_HEADS.has(sn) : part === 'upper' ? AM_LEGS.has(sn) : false) continue;
+    const W = AM_W[r[2]], ma = r[3], mb = r[4], mc = r[5], md = r[6], me = r[7], mf = r[8], kd = r[9];
+    c.save(); c.transform(W[0] * ma + W[2] * mb, W[1] * ma + W[3] * mb, W[0] * mc + W[2] * md, W[1] * mc + W[3] * md, W[0] * me + W[2] * mf + W[4], W[1] * me + W[3] * mf + W[5]);
+    const rg = AM.reg[r[1]];
+    if (kd === 1) c.drawImage(amRegion(r[1], 1, skin), 0, 0, rg[2], rg[3]); else if (kd === 2) c.drawImage(amRegion(r[1], 2, hair), 0, 0, rg[2], rg[3]);
+    else if (kd === 3 && color && AM.tint[r[1]]) c.drawImage(amRegion(r[1], 3, color), 0, 0, rg[2], rg[3]);
+    else if (AM_HD) c.drawImage(AM_HD, rg[0] * 2, rg[1] * 2, rg[2] * 2, rg[3] * 2, 0, 0, rg[2], rg[3]);
+    else c.drawImage(AM_IMG, rg[0], rg[1], rg[2], rg[3], 0, 0, rg[2], rg[3]);
+    c.restore();
+  }
+  if (o) INK_ON = o; c.restore();
+  if (hk && hk.front) { c.save(); hk.front(c, PT); c.restore(); }
+  return true;
+}
+// صورة مصغرة لقطعة (راس أو جسم كامل) للمحرّر على الجوال
+const _amTh = {};
+function amThumb(spec, color, mode) {
+  const k = spec.join('.') + '|' + color + '|' + mode; if (_amTh[k]) return _amTh[k]; if (!AM_IMG) return '';
+  const T = AM_HD ? AM_DPR : 1, cv = document.createElement('canvas'); cv.width = cv.height = Math.round(96 * T); const c = cv.getContext('2d'); c.scale(T, T); c.imageSmoothingQuality = 'high';
+  if (mode === 'head') drawAM(c, { s: spec }, 53, 136, 0.62, false, 'idle', 0.2, null, 0, color, 'head');
+  else if (mode === 'face') drawAM(c, { s: spec }, 54, 166, 0.8, false, 'idle', 0.2, null, 0, color, 'head');
+  else if (mode === 'feet') drawAM(c, { s: spec }, 48, 78, 1.25, false, 'idle', 0.2, null, 0, color);
+  else if (mode === 'legs') drawAM(c, { s: spec }, 48, 86, 1.0, false, 'idle', 0.2, null, 0, color);
+  else if (mode === 'back') drawAM(c, { s: spec }, 48, 118, 0.62, true, 'idle', 0.2, null, 0, color);
+  else drawAM(c, { s: spec }, 48, 106, 0.8, false, 'idle', 0.2, null, 0, color);
+  return (_amTh[k] = cv.toDataURL('image/png'));
+}
+function amRandom() {
+  const r = (n) => 1 + Math.floor(Math.random() * n), L = (c) => AM.cat[c].length, ok = (c, v) => (v && AM.cat[c][v - 1] ? v : 0);
+  return amValid([r(L('hair')), Math.random() < 0.4 ? r(L('helmet')) : 0, r(L('brow')), r(L('eyes')), r(L('mouth')), Math.random() < 0.2 ? r(L('beard')) : 0, Math.random() < 0.2 ? r(L('eyewear')) : 0, r(L('top')), r(L('bottom')), r(L('boots')), 0, Math.random() < 0.15 ? ok('back', r(L('back'))) : 0, Math.floor(Math.random() * AM_SKIN.length), Math.floor(Math.random() * AM_HAIR.length)]);
+}
+// منصة صغيرة تحت اللاعب بألعاب الأسئلة والصف (ما يضل واقف بالهوا)
+function podium(c, x, fy, r, col) {
+  const o = INK_ON; INK_ON = false; const w = r * 1.55, h = Math.max(18, 600 - fy), e = r * 0.42;
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, fy + h * 0.15 + 6, w * 1.08, e * 1.2, 0, 0, TAU); c.fill();
+  const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, '#8d7f66'); g.addColorStop(0.35, '#d9ccb0'); g.addColorStop(1, '#7a6c55');
+  c.beginPath(); c.moveTo(x - w, fy); c.lineTo(x - w, fy + h); c.lineTo(x + w, fy + h); c.lineTo(x + w, fy); c.ellipse(x, fy, w, e, 0, 0, Math.PI); c.closePath(); c.fillStyle = g; c.fill();
+  c.lineWidth = 2.5; c.strokeStyle = '#2a2418'; c.stroke();
+  c.fillStyle = col; c.beginPath(); c.moveTo(x - w, fy + e * 0.9); c.ellipse(x, fy + e * 0.9, w, e, 0, Math.PI, 0, true); c.lineTo(x + w, fy + e * 0.9 + 7); c.ellipse(x, fy + e * 0.9 + 7, w, e, 0, 0, Math.PI); c.closePath(); c.fill();
+  c.beginPath(); c.ellipse(x, fy, w, e, 0, 0, TAU); const t = c.createLinearGradient(0, fy - e, 0, fy + e); t.addColorStop(0, '#fff8e6'); t.addColorStop(1, '#e4d6b8'); c.fillStyle = t; c.fill(); c.lineWidth = 2.5; c.stroke();
+  c.restore(); INK_ON = o;
+}
+// قنبلة كرتونية: كرة سودا لامعة، غطا معدني، فتيل وشرارة
+function drawBomb(c, x, y, R, flash) {
+  const o = INK_ON; INK_ON = false; c.save();
+  c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x + R * 0.1, y + R * 0.95, R * 0.85, R * 0.28, 0, 0, TAU); c.fill();
+  const g = c.createRadialGradient(x - R * 0.35, y - R * 0.35, R * 0.1, x, y, R); g.addColorStop(0, flash ? '#ff8a8a' : '#5b6275'); g.addColorStop(0.55, flash ? '#e23b3b' : '#2a2f3d'); g.addColorStop(1, flash ? '#8f1212' : '#12141b');
+  c.beginPath(); c.arc(x, y, R, 0, TAU); c.fillStyle = g; c.fill(); c.lineWidth = Math.max(2, R * 0.12); c.strokeStyle = '#0b0c10'; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(x - R * 0.38, y - R * 0.4, R * 0.22, R * 0.13, -0.7, 0, TAU); c.fill();
+  c.save(); c.translate(x + R * 0.5, y - R * 0.68); c.rotate(0.6); rrect(c, -R * 0.26, -R * 0.2, R * 0.52, R * 0.36, R * 0.08); c.fillStyle = '#9aa3b2'; c.fill(); c.lineWidth = Math.max(1.5, R * 0.08); c.strokeStyle = '#0b0c10'; c.stroke(); c.restore();
+  c.strokeStyle = '#c9a36b'; c.lineWidth = Math.max(2, R * 0.14); c.lineCap = 'round'; c.beginPath(); c.moveTo(x + R * 0.62, y - R * 0.86); c.quadraticCurveTo(x + R * 0.95, y - R * 1.25, x + R * 1.15, y - R * 1.15); c.stroke();
+  const sp = R * (0.22 + Math.random() * 0.18); c.fillStyle = '#ffd23f'; starPath(c, x + R * 1.18, y - R * 1.18, sp, Math.random() * 3); c.fill(); circle(c, x + R * 1.18, y - R * 1.18, sp * 0.45, '#fff');
+  c.restore(); INK_ON = o;
+}
+// لبس خاص باللعبة (قبعة شرطي، قناع حرامي...) فوق شخصية اللاعب
+function amDress(av, ov) { if (typeof AM === 'undefined') return av; const sp = amSpec(av).slice(); for (const k in ov) { const i = AM_CATS.indexOf(k); if (i >= 0) sp[i] = ov[k]; } return Object.assign({}, av, { s: amValid(sp) }); }
+// ---------- أغراض بالإيد وإكسسوارات حسب اللعبة ----------
+// جناحين بيرفرفوا (للطيران)
+function amWings(c, P, t, col) {
+  const s = P.s, b = P.back, f = Math.sin(t * 12), o = INK_ON; INK_ON = false;
+  for (const sd of [0, 1]) {
+    c.save(); c.translate(b.x - P.fwd * 2 * s, b.y - 8 * s); c.scale(-P.fwd, 1);
+    c.rotate(-0.45 - sd * 0.45 + f * 0.38); const L = 118 * s * (sd ? 0.85 : 1); c.globalAlpha = sd ? 0.85 : 1;
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(L * 0.2, -L * 0.55, L * 0.75, -L * 0.75, L * 1.08, -L * 0.62);
+    const fe = [[0.98, -0.36], [0.82, -0.2], [0.62, -0.08], [0.4, 0.02]];
+    let px = L * 1.08, py = -L * 0.62; for (const [fx, fy] of fe) { const nx = L * fx, ny = L * fy; c.quadraticCurveTo((px + nx) / 2 + L * 0.06, (py + ny) / 2 + L * 0.06, nx, ny); px = nx; py = ny; }
+    c.quadraticCurveTo(L * 0.15, L * 0.12, 0, 0); c.closePath();
+    c.fillStyle = sd ? '#eef3fb' : '#ffffff'; c.fill(); c.lineWidth = Math.max(1.4, 4 * s); c.strokeStyle = '#1e1e28'; c.lineJoin = 'round'; c.stroke();
+    c.strokeStyle = 'rgba(140,180,230,.6)'; c.lineWidth = Math.max(1, 2.5 * s); c.beginPath(); c.moveTo(L * 0.25, -L * 0.3); c.quadraticCurveTo(L * 0.55, -L * 0.5, L * 0.9, -L * 0.52); c.stroke();
+    c.restore();
+  }
+  INK_ON = o;
+}
+// شنطة صاروخ على الضهر، ونار لما يتحرك (للفضاء)
+function amJet(c, P, t, thrust) { // بوط صاروخ: نار تحت الرجلين
+  const s = P.s, o = INK_ON; INK_ON = false; c.save();
+  for (const f of [P.fl, P.fr]) {
+    const fl = (0.3 + thrust * 0.9) * (0.75 + Math.random() * 0.5), y0 = f.y + 4 * s;
+    const g = c.createLinearGradient(0, y0, 0, y0 + 46 * fl * s); g.addColorStop(0, 'rgba(255,250,190,1)'); g.addColorStop(0.45, 'rgba(255,150,40,.95)'); g.addColorStop(1, 'rgba(255,60,40,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(f.x - 7 * s, y0); c.quadraticCurveTo(f.x, y0 + 60 * fl * s, f.x + 7 * s, y0); c.fill();
+  }
+  c.restore(); INK_ON = o;
+}
+// خوذة فضاء شفافة حوالين الراس
+function amBubble(c, P) {
+  const s = P.s, h = P.head, R = 74 * s, o = INK_ON; INK_ON = false;
+  c.save(); c.beginPath(); c.arc(h.x, h.y, R, 0, TAU); c.fillStyle = 'rgba(190,230,255,.22)'; c.fill(); c.lineWidth = Math.max(1.5, 4 * s); c.strokeStyle = 'rgba(230,245,255,.95)'; c.stroke();
+  c.beginPath(); c.arc(h.x, h.y, R * 0.82, -2.5, -1.7); c.lineWidth = Math.max(2, 7 * s); c.lineCap = 'round'; c.strokeStyle = 'rgba(255,255,255,.75)'; c.stroke();
+  rrect(c, h.x - R * 0.62, h.y + R * 0.78, R * 1.24, 12 * s, 5 * s); c.fillStyle = '#d7dce6'; c.fill(); c.lineWidth = Math.max(1, 2.5 * s); c.strokeStyle = '#1e1e28'; c.stroke();
+  c.restore(); INK_ON = o;
+}
+// قوس بالإيد الأمامية، والوتر مشدود للإيد التانية
+function amBow(c, P, a, pull, ready) {
+  const s = P.s, h = P.hr, d = { x: Math.cos(a), y: Math.sin(a) }, n = { x: -d.y, y: d.x }, L = 40 * s, o = INK_ON; INK_ON = false;
+  const t1 = { x: h.x + n.x * L - d.x * L * 0.25, y: h.y + n.y * L - d.y * L * 0.25 }, t2 = { x: h.x - n.x * L - d.x * L * 0.25, y: h.y - n.y * L - d.y * L * 0.25 };
+  const sh = pull > 0.05 ? P.hl : { x: h.x - d.x * L * 0.25, y: h.y - d.y * L * 0.25 };
+  c.save(); c.lineCap = 'round';
+  c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = Math.max(1, 1.6 * s); c.beginPath(); c.moveTo(t1.x, t1.y); c.lineTo(sh.x, sh.y); c.lineTo(t2.x, t2.y); c.stroke();
+  if (ready) { const tipx = h.x + d.x * 14 * s, tipy = h.y + d.y * 14 * s; c.strokeStyle = '#6b3f1d'; c.lineWidth = Math.max(1.5, 3.5 * s); c.beginPath(); c.moveTo(sh.x, sh.y); c.lineTo(tipx, tipy); c.stroke(); c.fillStyle = '#d9dde6'; c.beginPath(); c.moveTo(tipx + d.x * 8 * s, tipy + d.y * 8 * s); c.lineTo(tipx + n.x * 5 * s, tipy + n.y * 5 * s); c.lineTo(tipx - n.x * 5 * s, tipy - n.y * 5 * s); c.closePath(); c.fill(); c.fillStyle = '#ff4d6d'; c.beginPath(); c.moveTo(sh.x, sh.y); c.lineTo(sh.x - d.x * 7 * s + n.x * 5 * s, sh.y - d.y * 7 * s + n.y * 5 * s); c.lineTo(sh.x - d.x * 7 * s - n.x * 5 * s, sh.y - d.y * 7 * s - n.y * 5 * s); c.closePath(); c.fill(); }
+  c.strokeStyle = '#1e1e28'; c.lineWidth = Math.max(2.5, 8 * s); c.beginPath(); c.moveTo(t1.x, t1.y); c.quadraticCurveTo(h.x + d.x * L * 0.55, h.y + d.y * L * 0.55, t2.x, t2.y); c.stroke();
+  c.strokeStyle = '#a0612b'; c.lineWidth = Math.max(1.5, 5 * s); c.stroke();
+  c.restore(); INK_ON = o;
+}
+// زلاجات جليد تحت الرجلين
+function amSkates(c, P) {
+  const s = P.s, o = INK_ON; INK_ON = false; c.save(); c.lineCap = 'round';
+  for (const f of [P.fr, P.fl]) {
+    const y = f.y + AM_SKY * s, x0 = f.x - 16 * s, x1 = f.x + 16 * s;
+    c.strokeStyle = '#1e1e28'; c.lineWidth = Math.max(1.5, 3 * s); c.beginPath(); c.moveTo(f.x - 8 * s, y - 7 * s); c.lineTo(f.x - 8 * s, y); c.moveTo(f.x + 8 * s, y - 7 * s); c.lineTo(f.x + 8 * s, y); c.stroke();
+    c.strokeStyle = '#1e1e28'; c.lineWidth = Math.max(3, 7 * s); c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.quadraticCurveTo(x1 + 6 * s, y, x1 + 7 * s, y - 6 * s); c.stroke();
+    c.strokeStyle = '#dfe7f2'; c.lineWidth = Math.max(1.5, 3.5 * s); c.stroke();
+  }
+  c.restore(); INK_ON = o;
+}
+let AM_SKY = 8;
+// مقود قدّام الإيدين
+function amWheel(c, P, t) {
+  const s = P.s, cx = (P.hl.x + P.hr.x) / 2 + P.fwd * 2 * s, cy = (P.hl.y + P.hr.y) / 2 - 4 * s, R = 21 * s, o = INK_ON; INK_ON = false;
+  c.save(); c.translate(cx, cy); c.rotate(-P.fwd * 0.32 + Math.sin(t * 2.2) * 0.06); c.scale(0.5, 1);
+  c.lineWidth = Math.max(2.5, 8 * s); c.strokeStyle = '#1e1e28'; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke(); c.lineWidth = Math.max(1.5, 4.5 * s); c.strokeStyle = '#4a4f60'; c.stroke();
+  c.lineWidth = Math.max(1.5, 4 * s); c.strokeStyle = '#2b2e38'; c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, 0); c.lineTo(0, R); c.stroke();
+  c.beginPath(); c.arc(0, 0, 6 * s, 0, TAU); c.fillStyle = '#ff4d6d'; c.fill();
+  c.restore(); INK_ON = o;
+}
+function drawAMChar(c, x, y, r, color, av, o) {
+  const now = performance.now() / 1000, seed = o.seed != null ? o.seed : (hashStr(color) % 97) / 9, t = now + seed, w = clamp(o.walk || 0, 0, 1);
+  let an = 'idle', tt = (t * 1.0) % AM.anims.idle.d, pose = o.pose || null, hop = 0, lean = 0;
+  const pk = pose && typeof pose === 'object' ? pose.k : pose, hd = o.part === 'head' || o.headOnly;
+  if (hd) { if (o.stun) pose = 'dizzy'; }
+  else if (o.dead) { an = 'die'; tt = Math.min(AM.anims.die.d, o.deadT != null ? o.deadT : 9); pose = null; }
+  else if (o.stun) { an = 'hit'; tt = 0.25; pose = 'dizzy'; }
+  else if (o.sad) { pose = 'sad'; }
+  else if (o.happy) { pose = pk === 'hold' ? pose : 'cheer'; hop = Math.abs(Math.sin(t * 7)) * r * 0.35; }
+  else if (w > 0.15 && !o.still && !AM_NORUN.has(pk)) { an = 'run'; tt = (t * (0.8 + w * 0.7)) % AM.anims.run.d; lean = -(w * 5); }
+  if (o.mood === 'angry' && !pose) pose = 'push';
+  const prt = o.part || (o.headOnly ? 'head' : null), sc = (r * (prt === 'head' ? 3.1 : 2.75)) / 150;
+  const gy = prt === 'head' ? y + 122 * sc : y + r * 0.98, top = prt === 'head' ? y - 50 * sc : gy - r * 2.85 - hop;
+  const bob = pk === 'float' ? Math.sin(t * 2.2) * r * 0.12 : pk === 'fly' ? Math.sin(t * 10) * r * 0.06 : 0;
+  c.save(); if (o.alpha != null) c.globalAlpha = o.alpha;
+  if (!o.noShadow && !prt) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x, gy - 1, r * 0.9, r * 0.28, 0, 0, TAU); c.fill(); }
+  if (!prt && o.ring !== false) { c.strokeStyle = color; c.lineWidth = Math.max(2.5, r * 0.14); c.beginPath(); c.ellipse(x, gy - 1, r * 1.0, r * 0.32, 0, 0, TAU); c.stroke(); }
+  const sy = o.sy || 1; c.translate(x, gy - hop - (o.lift || 0) + bob); c.scale(1 / Math.sqrt(sy), sy);
+  const dx = o.dir != null ? Math.cos(o.dir) : (o.lx || 0), flip = pk === 'aim' && pose.a != null ? Math.cos(pose.a) > 0 : o.face != null ? o.face > 0 : dx > 0.2;
+  drawAM(c, av, 0, 0, sc, flip, an, tt, pose, t, color, prt, lean, o.behind || o.front ? { behind: o.behind, front: o.front } : null);
+  c.restore();
+  if (AM_PT) { const m = 1 / Math.sqrt(sy), oy = gy - hop - (o.lift || 0) + bob; for (const k of ['hl', 'hr', 'chest', 'back', 'head', 'pelvis', 'fl', 'fr']) { const p = AM_PT[k]; p.x = x + p.x * m; p.y = oy + p.y * sy; } }
+  return { gy, top, pt: AM_PT };
+}
 function drawLLChar(c, x, y, r, color, av, o) {
+  if (AM_IMG) return drawAMChar(c, x, y, r, color, av, o);
+  if (RIG_IMG) return drawRigChar(c, x, y, r, color, av, o);
+  if (typeof LL_IMG === 'undefined') return null;
   const i = petIndex(av), im = LL_IMG[i]; if (!im) return null;
   const M = LL_META[LL_NAMES[i]], F = LL_FRAME, now = performance.now() / 1000, seed = o.seed != null ? o.seed : (hashStr(color) % 97) / 9, t = now + seed, w = clamp(o.walk || 0, 0, 1);
   let an = 'idle', fps = 10, once = false;
@@ -478,8 +874,8 @@ function drawLLChar(c, x, y, r, color, av, o) {
   const A = LL_ANIM[an], fi = A[0] + (once ? A[1] - 1 : Math.floor(t * fps) % A[1]);
   const vh = M.fy - M.top, sc = (r * (o.headOnly ? 2.1 : 2.45)) / vh, gy = o.headOnly ? y + r : y + r * 0.98, top = gy - vh * sc;
   c.save(); if (o.alpha != null) c.globalAlpha = o.alpha;
-  if (!o.noShadow) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x, gy - 1, r * 0.9, r * 0.28, 0, 0, TAU); c.fill(); }
-  if (!o.headOnly && o.ring !== false) { c.strokeStyle = color; c.lineWidth = Math.max(2.5, r * 0.14); c.beginPath(); c.ellipse(x, gy - 1, r * 1.0, r * 0.32, 0, 0, TAU); c.stroke(); }
+  if (!o.noShadow && !prt) { c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(x, gy - 1, r * 0.9, r * 0.28, 0, 0, TAU); c.fill(); }
+  if (!prt && o.ring !== false) { c.strokeStyle = color; c.lineWidth = Math.max(2.5, r * 0.14); c.beginPath(); c.ellipse(x, gy - 1, r * 1.0, r * 0.32, 0, 0, TAU); c.stroke(); }
   c.translate(x, gy); const sy = o.sy || 1; c.scale(1 / Math.sqrt(sy), sy);
   const dx = o.dir != null ? Math.cos(o.dir) : (o.lx || 0);
   if (an === 'run') { const ph = t * fps * 1.047; c.rotate(clamp(o.lx || dx * w, -1, 1) * 0.14 * Math.min(1, w)); const sq = 1 + Math.sin(ph * 2) * 0.035 * Math.min(1, w); c.scale(1 / sq, sq); }
@@ -522,9 +918,9 @@ function llBorder(b, bio, free, seed = 3, dens = 1) {
 }
 function drawPet(c, x, y, r, color, av, o) {
   let gy, top, now = performance.now() / 1000;
-  const L = USE_LL && drawLLChar(c, x, y, r, color, av, o);
-  if (L) { gy = L.gy; top = L.top; av = Object.assign({}, normAv(av), { hat: 0 }); } else {
-  const i = petIndex(av), name = PETS[i], P = typeof R3D !== 'undefined' && R3D.portraits[name]; if (!P) return false;
+  const L = (USE_LL || RIG_IMG || AM_IMG) && drawLLChar(c, x, y, r, color, av, o); let sx = x;
+  if (L) { gy = L.gy; top = L.top; av = Object.assign({}, normAv(av), { hat: 0 }); if (o.dead && L.pt && !o.headOnly && !o.part) { sx = L.pt.head.x; top = L.pt.head.y - r * 0.75; } } else {
+  const i = petBase(av), name = PETS[i], P = typeof R3D !== 'undefined' && R3D.portraits[name]; if (!P) return false;
   const seed = o.seed != null ? o.seed : (hashStr(color) % 97) / 9, t = now + seed, w = clamp(o.walk || 0, 0, 1);
   const vh = P.feet[1] - P.top[1], sc = (r * (o.headOnly ? 2 : 2.3)) / vh, dw = P.cv.width * sc; gy = o.headOnly ? y + r : y + r * 0.98; top = gy - vh * sc;
   let hop = 0, sq = 1, rot = 0;
@@ -542,7 +938,7 @@ function drawPet(c, x, y, r, color, av, o) {
   av = normAv(av); }
   if (av.hat && typeof HATS !== 'undefined') { const k = (r * 1.7) / 96; c.save(); c.translate(x, top + 58 * k); c.scale(k, k); drawHat(c, HATS[av.hat], color); c.restore(); }
   const md = o.mood || (o.dead ? 'dead' : null);
-  if (md === 'dead') for (let j = 0; j < 3; j++) { const a = now * 4 + (j * TAU) / 3; starPath(c, x + Math.cos(a) * r * 0.8, top - 4 + Math.sin(a) * r * 0.2, Math.max(4, r * 0.2), 0); c.fillStyle = '#ffd23f'; c.fill(); }
+  if (md === 'dead') for (let j = 0; j < 3; j++) { const a = now * 4 + (j * TAU) / 3; starPath(c, sx + Math.cos(a) * r * 0.8, top + (sx !== x ? r * 0.45 : -4) + Math.sin(a) * r * 0.2, Math.max(4, r * 0.2), 0); c.fillStyle = '#ffd23f'; c.fill(); }
   else if (md === 'angry') emo(c, '💢', x + r * 0.8, top + 2, Math.max(12, r * 0.6));
   else if (md === 'scared') { const k = (now * 1.5) % 1; emo(c, '💦', x + r * 0.85, top + 6 + k * 6, Math.max(11, r * 0.55)); }
   else if (md === 'sad') emo(c, '💧', x - r * 0.5, top + r * 0.9 + ((now * 0.8) % 1) * 10, Math.max(9, r * 0.4));
@@ -550,7 +946,7 @@ function drawPet(c, x, y, r, color, av, o) {
   if (o.bot) emo(c, '🤖', x + r * 0.95, gy - r * 0.55, Math.max(9, r * 0.42));
   const ny = top - (av.hat ? r * 0.55 : 6) - 6;
   if (o.crown) crown(c, x, ny - (o.name ? 18 : 0), Math.max(7, r * 0.32));
-  if (o.name) namePill(c, o.name, x, ny, color, o.nameSize || 13);
+  if (o.name) namePill(c, o.name, sx, ny - (o.dead ? 4 : 0), color, o.nameSize || 13);
   return true;
 }
 function drawChar(c, x, y, r, color, av, o) {
@@ -592,14 +988,14 @@ function drawChar(c, x, y, r, color, av, o) {
 // صورة الشخصية كاملة (للجوال)
 function avatarURL(av, color, size = 160) {
   const cv = charCanvas(av, color); if (!cv) return '';
-  const o = document.createElement('canvas'); o.width = size; o.height = size * 1.25; o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height);
+  const o = document.createElement('canvas'); o.width = size; o.height = Math.round(size * 1.25); const q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(cv, 0, 0, o.width, o.height);
   return o.toDataURL('image/png');
 }
 
 // الشخصية: حيوان اللاعب، أو كرة ملونة بعيون إذا ما في حيوان
 const TEAM_RING = {}; // لون اللاعب -> لون فريقه (بنمط الفرق)
 function teamRing(c, x, y, r, color, o) {
-  const tc = TEAM_RING[color]; if (!tc || o.noTeam || o.dead) return;
+  const tc = TEAM_RING[color]; if (!tc || o.noTeam || o.dead || o.part || o.headOnly) return;
   c.save(); if (o.alpha != null) c.globalAlpha *= o.alpha;
   c.lineWidth = Math.max(2.5, r * 0.16); c.strokeStyle = tc; c.fillStyle = tc + '55';
   c.beginPath(); c.ellipse(x, y + r * 0.95, r * 1.05, r * 0.34, 0, 0, TAU); c.fill(); c.stroke(); c.restore();
@@ -765,4 +1161,127 @@ function musicTick() {
     if (s % 8 === 4) noise(0.12, 0.2, d, 1500, musicBus);
     Music.next += spb; Music.step++;
   }
+}
+// خلفية اللوبي: منظر غروب احترافي مرسوم بالكود (بيضل حاد بأي دقة)
+function drawLobbyScene(b, W, H, o = {}) {
+  let sd = o.seed || 55; const R = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+  const lg = (y0, y1, st) => { const g = b.createLinearGradient(0, y0, 0, y1); st.forEach(([p, c]) => g.addColorStop(p, c)); return g; };
+  // السما
+  b.fillStyle = lg(0, H, [[0, '#1c1450'], [0.32, '#3b2a8c'], [0.56, '#8a4fb4'], [0.7, '#f08cae'], [0.8, '#ffc59a']]); b.fillRect(0, 0, W, H);
+  // نجوم ناعمة
+  for (let i = 0; i < 90; i++) { const x = R() * W, y = R() * H * 0.42, r = 0.4 + R() * 1.3; b.globalAlpha = (0.25 + R() * 0.6) * (1 - y / (H * 0.45)); b.fillStyle = '#fff'; b.beginPath(); b.arc(x, y, r * H / 720, 0, Math.PI * 2); b.fill(); }
+  b.globalAlpha = 1;
+  // الشمس والوهج
+  const sx = W * 0.5, sy = H * 0.66;
+  let g = b.createRadialGradient(sx, sy, 0, sx, sy, H * 0.75); g.addColorStop(0, 'rgba(255,236,190,.95)'); g.addColorStop(0.12, 'rgba(255,200,150,.55)'); g.addColorStop(0.4, 'rgba(255,140,170,.18)'); g.addColorStop(1, 'rgba(255,140,170,0)');
+  b.fillStyle = g; b.fillRect(0, 0, W, H);
+  b.fillStyle = '#fff4dc'; b.beginPath(); b.arc(sx, sy, H * 0.075, 0, Math.PI * 2); b.fill();
+  // أشعة
+  b.save(); b.translate(sx, sy); b.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 18; i++) { b.rotate(Math.PI * 2 / 18); b.fillStyle = 'rgba(255,220,190,.035)'; b.beginPath(); b.moveTo(0, 0); b.lineTo(-H * 0.07, -H * 1.6); b.lineTo(H * 0.07, -H * 1.6); b.fill(); }
+  b.restore();
+  // غيوم طويلة
+  const cloud = (cx, cy, w, h, a) => { b.save(); b.globalAlpha = a; const cg = b.createLinearGradient(0, cy - h * 1.6, 0, cy + h * 0.5); cg.addColorStop(0, '#fff1f6'); cg.addColorStop(1, '#e98fbc');
+    b.fillStyle = cg; b.beginPath(); const n = 6, bh = h * 0.42;
+    for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, px = cx - w * 0.4 + u * w * 0.8, r = h * (0.4 + 0.7 * Math.sin(u * Math.PI) * (0.8 + 0.4 * R())), py = cy - r * 0.45; b.moveTo(px + r, py); b.arc(px, py, r, 0, Math.PI * 2); }
+    b.moveTo(cx - w / 2 + bh, cy - bh); b.lineTo(cx + w / 2 - bh, cy - bh); b.arc(cx + w / 2 - bh, cy, bh, -Math.PI / 2, Math.PI / 2); b.lineTo(cx - w / 2 + bh, cy + bh); b.arc(cx - w / 2 + bh, cy, bh, Math.PI / 2, Math.PI * 1.5);
+    b.fill(); b.restore(); };
+  cloud(W * 0.16, H * 0.34, W * 0.2, H * 0.045, 0.55); cloud(W * 0.83, H * 0.27, W * 0.24, H * 0.05, 0.5); cloud(W * 0.62, H * 0.45, W * 0.14, H * 0.03, 0.45); cloud(W * 0.32, H * 0.5, W * 0.12, H * 0.026, 0.4);
+  // جبال بعيدة (طبقات بضباب)
+  const ridge = (base, amp, f, ph, col, top) => { b.fillStyle = col; b.beginPath(); b.moveTo(0, H);
+    for (let x = 0; x <= W; x += W / 160) { const u = x / W; const y = base - amp * (0.55 * Math.sin(u * f + ph) + 0.3 * Math.sin(u * f * 2.3 + ph * 1.7) + 0.15 * Math.sin(u * f * 5.1 + ph * 0.3)); b.lineTo(x, y); }
+    b.lineTo(W, H); b.closePath(); b.fill(); if (top) { b.save(); b.clip(); b.fillStyle = top; b.fillRect(0, 0, W, H); b.restore(); } };
+  ridge(H * 0.6, H * 0.11, 7, 0.8, lg(H * 0.4, H * 0.75, [[0, '#b763a8'], [1, '#e48aa8']]));
+  ridge(H * 0.66, H * 0.09, 9, 2.1, lg(H * 0.5, H * 0.8, [[0, '#8a4a9e'], [1, '#c36d9e']]));
+  // تلال قريبة مع شجر
+  const hill = (base, amp, f, ph, c0, c1, trees, tc) => {
+    const yAt = (x) => base - amp * (0.6 * Math.sin(x / W * f + ph) + 0.4 * Math.sin(x / W * f * 1.9 + ph * 2));
+    for (let i = 0; i < trees; i++) { const x = R() * W, y = yAt(x) + 4, s = H * (0.028 + R() * 0.03); b.fillStyle = tc; b.fillRect(x - s * 0.09, y - s * 1.2, s * 0.18, s * 1.3);
+      const blobs = [[0, -1.55, 0.62], [-0.42, -1.15, 0.5], [0.42, -1.15, 0.5]]; b.beginPath(); for (const [dx, dy, rr] of blobs) { b.moveTo(x + dx * s + rr * s, y + dy * s); b.arc(x + dx * s, y + dy * s, rr * s, 0, Math.PI * 2); } b.fill();
+      b.save(); b.clip(); b.fillStyle = 'rgba(255,170,190,.16)'; b.beginPath(); for (const [dx, dy, rr] of blobs) { b.moveTo(x + dx * s + rr * s + s * 0.18, y + dy * s - s * 0.12); b.arc(x + dx * s + s * 0.18, y + dy * s - s * 0.12, rr * s, 0, Math.PI * 2); } b.fill(); b.restore(); }
+    b.fillStyle = lg(base - amp, base + H * 0.25, [[0, c0], [1, c1]]); b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W; x += W / 160) b.lineTo(x, yAt(x)); b.lineTo(W, H); b.closePath(); b.fill();
+    b.strokeStyle = 'rgba(255,200,170,.35)'; b.lineWidth = H * 0.004; b.beginPath(); for (let x = 0; x <= W; x += W / 160) b[x ? 'lineTo' : 'moveTo'](x, yAt(x) + H * 0.003); b.stroke(); };
+  hill(H * 0.73, H * 0.05, 5, 1.2, '#5e3487', '#3d2266', 26, '#4e2a78');
+  hill(H * 0.82, H * 0.045, 4, 3.3, '#3f2470', '#26154c', 14, '#311a5c');
+  // أرضية قريبة
+  b.fillStyle = lg(H * 0.86, H, [[0, '#24144a'], [1, '#140a2e']]); b.beginPath(); b.moveTo(0, H); b.lineTo(0, H * 0.9); b.quadraticCurveTo(W * 0.5, H * 0.84, W, H * 0.9); b.lineTo(W, H); b.fill();
+  // حبال أضواء
+  if (o.lights !== false) {
+    const bulbs = ['#ffd75e', '#ff7aa8', '#7fe0ff', '#9dff8a', '#ffb05e'];
+    const rope = (x0, y0, x1, y1, sag, n, k) => {
+      const P = (t) => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)];
+      b.strokeStyle = 'rgba(20,10,40,.8)'; b.lineWidth = Math.max(1, H * 0.0025); b.beginPath(); for (let i = 0; i <= 40; i++) { const p = P(i / 40); b[i ? 'lineTo' : 'moveTo'](p[0], p[1]); } b.stroke();
+      for (let i = 1; i < n; i++) { const p = P(i / n), c = bulbs[(i + k) % bulbs.length], r = H * 0.009;
+        const gg = b.createRadialGradient(p[0], p[1] + r, 0, p[0], p[1] + r, r * 5); gg.addColorStop(0, c + 'aa'); gg.addColorStop(1, c + '00'); b.fillStyle = gg; b.fillRect(p[0] - r * 5, p[1] - r * 4, r * 10, r * 10);
+        b.fillStyle = '#2a1d3d'; b.fillRect(p[0] - r * 0.45, p[1] - r * 0.2, r * 0.9, r * 0.7);
+        b.fillStyle = c; b.beginPath(); b.ellipse(p[0], p[1] + r * 1.1, r * 0.75, r, 0, 0, Math.PI * 2); b.fill();
+        b.fillStyle = 'rgba(255,255,255,.8)'; b.beginPath(); b.arc(p[0] - r * 0.25, p[1] + r * 0.8, r * 0.25, 0, Math.PI * 2); b.fill(); } };
+    rope(-W * 0.02, H * 0.07, W * 0.5, H * 0.03, H * 0.1, 11, 0); rope(W * 0.5, H * 0.03, W * 1.02, H * 0.08, H * 0.11, 11, 2);
+  }
+  // فقاعات ضو (بوكيه)
+  b.save(); b.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 26; i++) { const x = R() * W, y = H * (0.15 + R() * 0.75), r = H * (0.006 + R() * 0.02), gg = b.createRadialGradient(x, y, 0, x, y, r); gg.addColorStop(0, 'rgba(255,220,240,.22)'); gg.addColorStop(1, 'rgba(255,220,240,0)'); b.fillStyle = gg; b.beginPath(); b.arc(x, y, r, 0, Math.PI * 2); b.fill(); }
+  b.restore();
+  // تعتيم الأطراف
+  g = b.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, Math.max(W, H) * 0.8); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(8,2,30,.55)'); b.fillStyle = g; b.fillRect(0, 0, W, H);
+}
+// منصة دائرية فخمة تحت الشخصية الكبيرة (اللوبي و«ابني شخصيتك»)
+function heroPodium(c, x, y, w, col) {
+  const h = w * 0.28, d = w * 0.13; c.save();
+  let g = c.createRadialGradient(x, y + d, 0, x, y + d, w * 1.25); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y + d * 1.2, w * 1.25, h * 1.3, 0, 0, TAU); c.fill();
+  g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, '#2a1c55'); g.addColorStop(0.45, '#5b4a9c'); g.addColorStop(1, '#22164a');
+  c.fillStyle = g; c.beginPath(); c.ellipse(x, y + d, w, h, 0, 0, Math.PI); c.lineTo(x - w, y); c.ellipse(x, y, w, h, 0, Math.PI, 0, true); c.closePath(); c.fill();
+  c.fillStyle = col; c.globalAlpha = 0.9; c.beginPath(); c.ellipse(x, y + d * 0.55, w, h, 0, 0, Math.PI); c.lineTo(x - w, y + d * 0.35); c.ellipse(x, y + d * 0.35, w, h, 0, Math.PI, 0, true); c.closePath(); c.fill(); c.globalAlpha = 1;
+  g = c.createLinearGradient(0, y - h, 0, y + h); g.addColorStop(0, '#8f7fd6'); g.addColorStop(1, '#4a3a8a'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, w, h, 0, 0, TAU); c.fill();
+  g = c.createRadialGradient(x, y, 0, x, y, w); g.addColorStop(0, col + 'aa'); g.addColorStop(0.7, col + '22'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, w * 0.92, h * 0.88, 0, 0, TAU); c.fill();
+  c.lineWidth = Math.max(2, w * 0.035); c.strokeStyle = col; c.beginPath(); c.ellipse(x, y, w * 0.8, h * 0.76, 0, 0, TAU); c.stroke();
+  c.lineWidth = Math.max(1, w * 0.015); c.strokeStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(x, y, w, h, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
+  c.restore();
+}
+// يرسم الشخصية الكبيرة حيّة (تنفّس خفيف من حركة idle) على كانفاس بدقة الشاشة
+function amHero(cv, getAv, getCol, o = {}) {
+  amLoadHD(); const dpr = AM_DPR, W = cv.clientWidth || parseFloat(cv.style.width), H = cv.clientHeight || parseFloat(cv.style.height);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+  const t0 = performance.now(); let raf = 0;
+  const draw = () => {
+    if (!document.body.contains(cv)) { cancelAnimationFrame(raf); return; }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const col = getCol(), fy = H * 0.86, s = H * 0.74 / 190;
+    heroPodium(c, W / 2, fy, Math.min(W * 0.42, H * 0.34), col);
+    const A = AM.anims.idle, t = ((performance.now() - t0) / 1000) % (A.d || 1);
+    if (AM_IMG) drawAM(c, normAv(getAv()), W / 2, fy, s, !!o.flip, 'idle', t, null, 0, col);
+    raf = requestAnimationFrame(draw);
+  };
+  draw(); return () => cancelAnimationFrame(raf);
+}
+// صورة قطعة لحالها (للمحرّر): القطعة بالنص على خلفية فاضية، وقطع الوجه على راس سادة
+const _amIt = {};
+const AM_FACE_CATS = { eyes: 1, brow: 1, mouth: 1, beard: 1, hair: 1 };
+function amItem(cat, v, color, skinI, hairI, size = 96) {
+  const T = AM_HD ? AM_DPR : 1, k = [cat, v, color, skinI, hairI, size, T].join('|'); if (_amIt[k]) return _amIt[k]; if (!AM_IMG) return '';
+  const e = v ? AM.cat[cat][v - 1] : null; let rows = e ? (cat === 'hair' ? e.n : e) : []; const face = AM_FACE_CATS[cat];
+  const headRow = AM.cat.base.find((r) => AM.slots[r[0]] === 'head');
+  if (face) rows = [headRow].concat(rows);
+  if (!rows.length) return '';
+  amPose('idle', 0.2, null, 0, 0, false);
+  const skin = AM_SKIN[skinI] || AM_SKIN[1], hair = AM_HAIR[hairI] || AM_HAIR[0];
+  const mat = (r) => { const W = AM_W[r[2]], ma = r[3], mb = r[4], mc = r[5], md = r[6], me = r[7], mf = r[8];
+    return [W[0] * ma + W[2] * mb, W[1] * ma + W[3] * mb, W[0] * mc + W[2] * md, W[1] * mc + W[3] * md, W[0] * me + W[2] * mf + W[4], W[1] * me + W[3] * mf + W[5]]; };
+  const bb = (r, M) => { const rg = AM.reg[r[1]]; let a = 1e9, b = 1e9, cc = -1e9, d = -1e9;
+    for (const [u, w] of [[0, 0], [rg[2], 0], [0, rg[3]], [rg[2], rg[3]]]) { const X = M[0] * u + M[2] * w + M[4], Y = M[1] * u + M[3] * w + M[5]; a = Math.min(a, X); cc = Math.max(cc, X); b = Math.min(b, Y); d = Math.max(d, Y); } return [a, b, cc, d]; };
+  const Ms = rows.map(mat);
+  if (cat === 'gloves' || cat === 'boots') { // الجوز جنب بعض وقريبين
+    const B = rows.map((r, i) => bb(r, Ms[i])), my = B.reduce((m, q) => m + (q[1] + q[3]) / 2, 0) / B.length; let x = 0; const gap = 6;
+    B.slice().map((q, i) => [q, i]).sort((p, q) => p[0][0] - q[0][0]).forEach(([q, i]) => { Ms[i] = Ms[i].slice(); Ms[i][4] += x - q[0]; Ms[i][5] += my - (q[1] + q[3]) / 2; x += q[2] - q[0] + gap; }); }
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  rows.forEach((r, i) => { const q = bb(r, Ms[i]); x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]); });
+  const pad = face ? 0.1 : 0.14, s = Math.min(size * (1 - 2 * pad) / (x1 - x0), size * (1 - 2 * pad) / (y1 - y0), face ? 9 : 5);
+  const cv = document.createElement('canvas'); cv.width = cv.height = Math.round(size * T); const c = cv.getContext('2d'); c.scale(T, T); c.imageSmoothingQuality = 'high';
+  c.translate(size / 2 - (x0 + x1) / 2 * s, size / 2 + (y0 + y1) / 2 * s); c.scale(s, -s);
+  rows.forEach((r, i) => { const M = Ms[i], rg = AM.reg[r[1]], kd = r[9]; c.save(); c.transform(M[0], M[1], M[2], M[3], M[4], M[5]);
+    if (kd === 1) c.drawImage(amRegion(r[1], 1, skin), 0, 0, rg[2], rg[3]); else if (kd === 2) c.drawImage(amRegion(r[1], 2, hair), 0, 0, rg[2], rg[3]);
+    else if (kd === 3 && color && AM.tint[r[1]]) c.drawImage(amRegion(r[1], 3, color), 0, 0, rg[2], rg[3]);
+    else if (AM_HD) c.drawImage(AM_HD, rg[0] * 2, rg[1] * 2, rg[2] * 2, rg[3] * 2, 0, 0, rg[2], rg[3]); else c.drawImage(AM_IMG, rg[0], rg[1], rg[2], rg[3], 0, 0, rg[2], rg[3]);
+    c.restore(); });
+  return (_amIt[k] = cv.toDataURL('image/png'));
 }

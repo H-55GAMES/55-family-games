@@ -5,6 +5,53 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { WebSocketServer } = require('ws');
+const https = require('https');
+
+// ---------- اقتراحات الألعاب: بتوصل على تيليغرام (TELEGRAM_TOKEN) + نسخة احتياطية ----------
+const SUG_FILE = path.join(__dirname, 'suggestions.jsonl');
+const sugList = []; const sugRate = new Map();
+try { for (const l of fs.readFileSync(SUG_FILE, 'utf8').split('\n')) if (l.trim()) sugList.push(JSON.parse(l)); } catch {}
+let tgChat = process.env.TELEGRAM_CHAT || null;
+function tgCall(method, body) {
+  return new Promise((resolve) => {
+    const tok = process.env.TELEGRAM_TOKEN; if (!tok) return resolve(null);
+    const data = JSON.stringify(body || {});
+    const rq = https.request({ hostname: 'api.telegram.org', path: `/bot${tok}/${method}`, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }, timeout: 8000 }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => { try { resolve(JSON.parse(b)); } catch { resolve(null); } }); });
+    rq.on('error', () => resolve(null)); rq.on('timeout', () => { rq.destroy(); resolve(null); }); rq.end(data);
+  });
+}
+async function tgSend(text) {
+  if (!process.env.TELEGRAM_TOKEN) return false;
+  if (!tgChat) { const u = await tgCall('getUpdates', {}); const m = u && u.ok && u.result.reverse().find((x) => x.message && x.message.chat); if (m) tgChat = String(m.message.chat.id); }
+  if (!tgChat) return false;
+  const r = await tgCall('sendMessage', { chat_id: tgChat, text, disable_web_page_preview: true }); return !!(r && r.ok);
+}
+function handleSuggest(req, res) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now(), hits = (sugRate.get(ip) || []).filter((t) => now - t < 3600e3);
+  const reply = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
+  if (hits.length >= 6) return reply(429, { ok: false, e: 'rate' });
+  let body = '';
+  req.on('data', (c) => { body += c; if (body.length > 6000) req.destroy(); });
+  req.on('end', async () => {
+    let d; try { d = JSON.parse(body); } catch { return reply(400, { ok: false }); }
+    const clean = (v, n) => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
+    const s = { t: new Date().toISOString(), game: clean(d.game, 60), idea: clean(d.idea, 800), name: clean(d.name, 40), contact: clean(d.contact, 80), lang: clean(d.lang, 4) };
+    if (s.idea.length < 8 || d.hp) return reply(400, { ok: false, e: 'short' });
+    hits.push(now); sugRate.set(ip, hits); sugList.push(s); if (sugList.length > 500) sugList.shift();
+    try { fs.appendFileSync(SUG_FILE, JSON.stringify(s) + '\n'); } catch {}
+    const msg = `💡 اقتراح لعبة جديد — دار 55\n\n🎮 ${s.game || '—'}\n📝 ${s.idea}\n\n👤 ${s.name || 'بدون اسم'}\n📞 ${s.contact || 'ما ترك تواصل'}\n🕒 ${s.t}`;
+    tgSend(msg).then((ok) => { if (!ok) console.log('[suggest]', JSON.stringify(s)); });
+    reply(200, { ok: true });
+  });
+}
+function adminPage(req, res) {
+  const key = (String(req.url).match(/[?&]key=([^&]+)/) || [])[1];
+  if (!process.env.ADMIN_KEY || key !== process.env.ADMIN_KEY) { res.writeHead(403); return res.end('forbidden'); }
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>اقتراحات</title><body dir="rtl" style="font-family:sans-serif;background:#eef6ff;padding:16px"><h2>💡 اقتراحات الألعاب (${sugList.length})</h2>` + sugList.slice().reverse().map((s) => `<div style="background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 2px 6px rgba(0,0,0,.1)"><b>🎮 ${esc(s.game || '—')}</b><p style="white-space:pre-wrap">${esc(s.idea)}</p><small>👤 ${esc(s.name || '—')} · 📞 ${esc(s.contact || '—')} · 🕒 ${esc(s.t)}</small></div>`).join('') + '</body>');
+}
 
 let PORT = Number(process.env.PORT) || 3000;
 const PUB = path.join(__dirname, 'public');
@@ -33,6 +80,9 @@ const server = http.createServer((req, res) => {
   // التلفزيون بيفتح الشاشة الكبيرة مباشرة (بدون صفحة الهبوط)، إلا إذا الرابط فيه ?home
   const TV_UA = /SmartTV|SMART-TV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|VIDAA|AFT[A-Z]|CrKey|GoogleTV|Android TV|AppleTV|Roku|Opera TV|PhilipsTV|Viera/i;
   const isTV = TV_UA.test(String(req.headers['user-agent'] || '')) && !/[?&]home\b/.test(req.url || '');
+  if (url === '/api/suggest' && req.method === 'POST') return handleSuggest(req, res);
+  if (url === '/admin/suggestions') return adminPage(req, res);
+  if (url === '/suggest' || url === '/suggest/') url = '/suggest.html';
   if (url === '/' || url === '') url = isTV ? '/host.html' : '/home.html';
   else if (url === '/tv' || url === '/tv/' || url === '/host') url = '/host.html';
   else if (url === '/play' || url === '/play/' || url === '/p') url = '/play.html';

@@ -66,10 +66,8 @@ const Pillow = {
     c.restore();
     if (B.w < B0.w - 4) { rrect(c, B.x, B.y, B.w, B.h, 24); c.lineWidth = 4; c.strokeStyle = 'rgba(255,77,109,' + (0.4 + 0.3 * Math.sin(this.t * 8)) + ')'; c.stroke(); }
     INK_ON = o;
-    drawBodies(c, this.bs, { over: (b) => {
-      const s = b.sw > 0 ? Math.sin((1 - b.sw / 0.3) * Math.PI) : 0, a = Math.atan2(b.fy || 0, b.fx || 1) + (s - 0.5) * 1.6 * (b.sw > 0 ? 1 : 0), d = b.r + 12 + s * 10;
-      c.save(); c.translate(b.x + Math.cos(a) * d, b.y - 4 + Math.sin(a) * d * 0.7); c.rotate(a + Math.PI / 2); rrect(c, -17, -11, 34, 22, 9); c.fillStyle = '#ffffff'; c.fill(); rrect(c, -13, -7, 26, 5, 3); c.fillStyle = 'rgba(180,200,255,.6)'; c.fill(); c.restore();
-    } });
+    // المخدة بإيده: بيرفعها لورا وبيضرب فيها لقدّام
+    drawBodies(c, this.bs, { opt: (b) => { const ph = b.sw > 0 ? 1 - b.sw / 0.3 : -1, fx = b.fx || 1; return { pose: ph >= 0 ? { k: 'throw', ph } : 'grip', mood: null, face: fx, front: (q, P) => { const h = P.hl, a = ph >= 0 ? (ph < 0.35 ? -2.2 : -2.2 + (ph - 0.35) * 5) : 0.4; q.save(); q.translate(h.x + P.fwd * 6 * P.s, h.y - 4 * P.s); q.rotate(a * -P.fwd); const k = P.s * 1.25; rrect(q, -24 * k, -16 * k, 48 * k, 32 * k, 12 * k); q.fillStyle = '#ffffff'; q.fill(); q.lineWidth = Math.max(1.5, 3.5 * P.s); q.strokeStyle = '#1e1e28'; q.stroke(); rrect(q, -18 * k, -9 * k, 36 * k, 6 * k, 3 * k); q.fillStyle = 'rgba(180,200,255,.7)'; q.fill(); q.restore(); } }; } });
     for (const f of this.fx) { c.save(); c.globalAlpha = 1 - f.t / 1.4; c.translate(f.x, f.y); c.rotate(f.a); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0, 0, 7, 2.6, 0, 0, TAU); c.fill(); c.restore(); }
     txt(hudC(c), aliveText(this.bs.filter((b) => b.alive).length), 480, 32, 20, '#fff');
   },
@@ -126,83 +124,138 @@ const Treasure = {
       llProp(b, 'Plam_Green_01', 40, 520, 0.55); llProp(b, 'Plam_Green_02', 925, 530, 0.55); emo(b, '⛱️', 880, 150, 56); emo(b, '🏴‍☠️', 80, 140, 40);
     }); });
     for (const h of this.holes) { const o = INK_ON; INK_ON = false; c.fillStyle = 'rgba(120,80,30,.45)'; c.beginPath(); c.ellipse(h.x, h.y, 20, 9, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(80,50,20,.55)'; c.beginPath(); c.ellipse(h.x, h.y + 1, 12, 5, 0, 0, TAU); c.fill(); INK_ON = o; if (h.gold) emo(c, '💰', h.x, h.y - 4, 22); else emo(c, h.junk, h.x + 12, h.y - 6, 16); }
-    drawBodies(c, this.bs, { under: (b) => { const o = INK_ON; INK_ON = false; const hc = b.heat > 0.75 ? '255,60,60' : b.heat > 0.45 ? '255,160,40' : b.heat > 0.2 ? '255,230,90' : '90,170,255'; c.lineWidth = 3; c.strokeStyle = `rgba(${hc},${0.5 + 0.3 * Math.sin(this.t * (4 + b.heat * 12))})`; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.9, b.r * (1.5 + b.heat * 0.6), b.r * 0.55, 0, 0, TAU); c.stroke(); INK_ON = o; },
+    drawBodies(c, this.bs, { opt: (b) => (b.dig > 0 ? { pose: 'dig', mood: null, front: (q, P) => { const hx = (P.hl.x + P.hr.x) / 2, hy = (P.hl.y + P.hr.y) / 2, ex = hx + P.fwd * 14 * P.s * 2, ey = P.fl.y + 2; q.lineCap = 'round'; q.strokeStyle = '#1e1e28'; q.lineWidth = 5; q.beginPath(); q.moveTo(hx - P.fwd * 6, hy - 8); q.lineTo(ex, ey - 6); q.stroke(); q.strokeStyle = '#a0612b'; q.lineWidth = 3; q.stroke(); q.save(); q.translate(ex, ey - 2); q.rotate(Math.atan2(ey - hy, ex - hx) - Math.PI / 2); rrect(q, -6, -4, 12, 12, 3); q.fillStyle = '#b8c0cc'; q.fill(); q.lineWidth = 2; q.strokeStyle = '#1e1e28'; q.stroke(); q.restore(); } } : null), under: (b) => { const o = INK_ON; INK_ON = false; const hc = b.heat > 0.75 ? '255,60,60' : b.heat > 0.45 ? '255,160,40' : b.heat > 0.2 ? '255,230,90' : '90,170,255'; c.lineWidth = 3; c.strokeStyle = `rgba(${hc},${0.5 + 0.3 * Math.sin(this.t * (4 + b.heat * 12))})`; c.beginPath(); c.ellipse(b.x, b.y + b.r * 0.9, b.r * (1.5 + b.heat * 0.6), b.r * 0.55, 0, 0, TAU); c.stroke(); INK_ON = o; },
       over: (b) => { if (b.dig > 0) { emo(c, '⛏️', b.x + 18, b.y - 10 + Math.sin(this.t * 30) * 5, 22); if (Math.random() < 0.3) puff(b.x + rand(-10, 10), b.y + 12, 14, 0.4); } } });
     hudTime(c, this.D - this.t); scoreChips(c, this.ps, (p) => this.sc[p.pid]);
   },
 };
 
 // ============ شرطة وحرامية ============
+// شبكة تنقّل بسيطة للبوتات (BFS) حوالين الحيطان
+function navGrid(A, walls, cs = 24, pad = 14) {
+  const C = Math.ceil(A.w / cs), R = Math.ceil(A.h / cs), g = new Uint8Array(C * R);
+  for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { const px = A.x + (x + 0.5) * cs, py = A.y + (y + 0.5) * cs; for (const w of walls) if (px > w.x - pad && px < w.x + w.w + pad && py > w.y - pad && py < w.y + w.h + pad) { g[y * C + x] = 1; break; } }
+  return { A, cs, C, R, g };
+}
+function navNext(N, fx, fy, tx, ty) {
+  const { A, cs, C, R, g } = N, cell = (x, y) => [clamp(Math.floor((x - A.x) / cs), 0, C - 1), clamp(Math.floor((y - A.y) / cs), 0, R - 1)];
+  const [sx, sy] = cell(fx, fy), [ex, ey] = cell(tx, ty), S = sy * C + sx, E = ey * C + ex; if (S === E) return [tx, ty];
+  const prev = new Int32Array(C * R).fill(-1); prev[E] = E; const q = [E]; let h = 0;
+  while (h < q.length) { const i = q[h++]; if (i === S) break; const x = i % C, y = (i / C) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= C || ny >= R) continue; const j = ny * C + nx; if (prev[j] >= 0 || (g[j] && j !== S)) continue; prev[j] = i; q.push(j); } }
+  if (prev[S] < 0) return [tx, ty];
+  let n = prev[S]; for (let k = 0; k < 2 && n !== E && prev[n] !== n; k++) n = prev[n];
+  return [A.x + ((n % C) + 0.5) * cs, A.y + (((n / C) | 0) + 0.5) * cs];
+}
 const Cops = {
-  id: 'cops', controls: 'stick', label: TR('سرعة ⚡'),
-  desc: TR('فريق حرامية وفريق شرطة! الحرامية بيسرقوا أكياس الدهب وبيرجّعوها على السيارة، والشرطة بيلحقوهم وبيحطّوهم بالسجن. الحرامي بيقدر يحرّر رفقاته إذا لمس السجن. بالجولة التانية بتتبدّل الأدوار.'),
-  hint: TR('حرامي؟ خد الدهب 💰 ورجّعه عالسيارة 🚐. شرطي؟ المس الحرامية 🚓. الزر للسرعة'),
+  id: 'cops', controls: 'stick', label: TR('اسرق 💰'),
+  desc: TR('فريق حرامية وفريق شرطة! الحرامية طريقهم قصير لخزنة البنك، والشرطة لازم يمرقوا من ممر طويل ليوصلوا عالخزنة ومنها بيلحقوا الحرامية. الحرامي جوّا الخزنة بيكبس «اسرق» وكل كبسة بتعبّي كيس مصاري زيادة ورا ضهره، بس كل ما زادت الأكياس بيصير أبطأ وأسهل ينمسك! رجّع الأكياس عسيارة الهروب لتاخد نقاطها. اللي بينمسك بيروح عالسجن وبيخسر أكياسه، ورفقاته بيقدروا يحرّروه. بالجولة التانية بتتبدّل الأدوار.'),
+  hint: TR('حرامي؟ ادخل الخزنة واكبس «اسرق» 💰 ورجّع عالسيارة 🚐. شرطي؟ امشي بالممر للخزنة والحق الحرامية 🚓'),
+  ui(p) { const cop = this.bs && (bodyOf(this, p) || {}).cop; return { layout: 'stick', label: cop ? TR('سرعة ⚡') : TR('اسرق 💰'), title: cop ? TR('أنت شرطي 🚓') : TR('أنت حرامي 🦹') }; },
   init(ps) {
     this.ps = ps; this.n = ps.length; this.t = 0; this.endAt = null; this.sc = {}; ps.forEach((p) => (this.sc[p.pid] = 0));
-    this.A = { x: 40, y: 76, w: 880, h: 444 }; this.van = { x: 120, y: 300 }; this.jail = { x: 820, y: 300, r: 56 };
-    // الفرق: إذا نمط الفرق شغّال منستعمله، وإلا منقسم بالنص
+    this.A = { x: 20, y: 66, w: 920, h: 464 }; const A = this.A;
+    this.van = { x: 90, y: 440 }; this.jail = { x: 885, y: 465, r: 44 };
+    this.vault = { x: 560, y: 210, w: 190, h: 170 };
+    const V = this.vault, T = 18;
+    // الحيطان: ممر الشرطة فوق وعاليمين، والخزنة بالنص، وكم عائق خفيف بالساحة
+    this.walls = [
+      { x: A.x, y: 148, w: 830, h: T },                    // حيط الممر فوق
+      { x: 832, y: 148, w: T, h: V.y + 62 - 148 },          // حيط الممر عاليمين لحد باب الخزنة
+      { x: 832, y: V.y + 118, w: T, h: 100 },               // تحت باب الشرطة
+      { x: 850, y: V.y + 118, w: 90, h: T },                // سكّرة آخر ممر الشرطة
+      { x: V.x, y: V.y, w: V.w, h: T }, { x: V.x, y: V.y + V.h - T, w: V.w, h: T },              // فوق وتحت الخزنة
+      { x: V.x, y: V.y, w: T, h: 62 }, { x: V.x, y: V.y + 118, w: T, h: V.h - 118 },             // يسار الخزنة (باب الحرامية)
+      { x: V.x + V.w - T, y: V.y, w: T, h: 62 }, { x: V.x + V.w - T, y: V.y + 118, w: T, h: V.h - 118 }, // يمين الخزنة (باب الشرطة)
+      { x: V.x + V.w, y: V.y + 52, w: 832 - V.x - V.w, h: T }, { x: V.x + V.w, y: V.y + 118, w: 832 - V.x - V.w, h: T }, // ممر من الخزنة لعند حيط الشرطة
+      { x: 210, y: 250, w: T, h: 120 }, { x: 330, y: 420, w: 150, h: T }, { x: 380, y: 220, w: 110, h: T }, { x: 690, y: 440, w: T, h: 90 }, { x: 250, y: 470, w: T, h: 60 },
+    ];
+    this.obs = this.walls.map((w) => ({ t: 'r', x: w.x, y: w.y, w: w.w, h: w.h, k: 1 }));
+    this.nav = navGrid(A, this.walls);
     const tm = typeof teamMode !== 'undefined' && teamMode;
     this.side = {}; ps.forEach((p, i) => (this.side[p.pid] = tm ? (p.team === 1 ? 1 : 0) : i % 2));
     if (ps.length > 1 && ps.every((p) => this.side[p.pid] === this.side[ps[0].pid])) this.side[ps[ps.length - 1].pid] = 1 - this.side[ps[0].pid];
-    this.round = 0; this.RT = 35; dropLayer('cops'); this.startRound();
+    this.round = 0; this.RT = 60; dropLayer('cops'); this.startRound();
   },
   isCop(p) { return this.side[p.pid] === (this.round === 0 ? 0 : 1); },
+  inVault(b) { const V = this.vault; return b.x > V.x + 10 && b.x < V.x + V.w - 10 && b.y > V.y + 10 && b.y < V.y + V.h - 10; },
   startRound() {
-    this.rt = 0; this.ph = 'play'; this.bags = []; for (let i = 0; i < 6; i++) this.addBag();
-    this.bs = this.ps.map((p) => { const cop = this.isCop(p), b = mkBody(p, cop ? 760 + rand(-30, 30) : 160 + rand(-30, 30), rand(140, 460), 19); b.cop = cop; b.bag = 0; b.jail = 0; b.fx = cop ? -1 : 1; return b; });
-    for (const p of this.ps) vibe(p, this.isCop(p) ? [200] : [60, 40, 60]);
+    this.rt = 0; this.ph = 'play'; let ci = 0, ri = 0;
+    this.bs = this.ps.map((p) => { const cop = this.isCop(p), b = cop ? mkBody(p, 60 + (ci++) * 44, 108, 17) : mkBody(p, 70 + (ri % 3) * 40, 330 + ((ri++ / 3) | 0) * 40, 17); b.cop = cop; b.bags = 0; b.jail = 0; b.fx = 1; b.fy = 0; b.sc = 0; return b; });
+    for (const p of this.ps) { vibe(p, this.isCop(p) ? [200] : [60, 40, 60]); setUI(p, this.ui(p)); }
     sfx('whoosh');
   },
-  addBag() { const A = this.A; this.bags.push({ x: rand(A.x + 260, A.x + A.w - 260), y: rand(A.y + 40, A.y + A.h - 40), ph: rand(0, 6) }); },
   update(dt) {
     this.t += dt;
-    if (this.ph === 'swap') { this.rt += dt; if (this.rt > 2.5) { this.round = 1; this.startRound(); } return; }
+    if (this.ph === 'swap') { this.rt += dt; if (this.rt > 2.8) { this.round = 1; this.startRound(); } return; }
     this.rt += dt;
-    stepBodies(this, dt, { acc: 860, fr: 0.08, dash: 520, A: this.A });
+    // الحرامي جوّا الخزنة: الزر بيعبّي كيس (مش سرعة)
+    for (const b of this.bs) { if (b.cop || b.jail) continue; b.stealCd = (b.stealCd || 0) - dt; if (this.inVault(b)) { b.cd = Math.max(b.cd, 0.1); const a = b.p.in.a; if (a && !b.lastSteal && b.stealCd <= 0 && b.bags < 8) { b.bags++; b.stealCd = 0.3; sfx('coin'); vibe(b.p, [30]); popEmo(b.x, b.y - 50, '💰'); } b.lastSteal = a; } }
+    stepBodies(this, dt, { acc: 860, fr: 0.08, dash: 480, A: this.A, obs: this.obs });
+    for (const b of this.bs) if (!b.cop && b.bags) { const k = 1 - Math.min(0.55, b.bags * 0.07); b.vx *= Math.pow(k, dt * 8); b.vy *= Math.pow(k, dt * 8); }
     for (const b of this.bs) {
-      if (b.jail > 0) { b.x = lerp(b.x, this.jail.x + Math.cos(b.p.join) * 26, 0.2); b.y = lerp(b.y, this.jail.y + Math.sin(b.p.join) * 26, 0.2); b.vx = b.vy = 0; continue; }
-      if (b.cop) { for (const q of this.bs) if (!q.cop && !q.jail && Math.hypot(q.x - b.x, q.y - b.y) < b.r + q.r) { q.jail = 1; if (q.bag) { q.bag = 0; this.addBag(); } this.sc[b.p.pid] += 60; sfx('honk'); popEmo(q.x, q.y - 30, '🚔'); vibe(q.p, [200, 80, 200]); shake(4); } continue; }
-      if (b.bag) { b.vx *= 0.985; b.vy *= 0.985; }
-      if (!b.bag) for (const g of this.bags) if (Math.hypot(g.x - b.x, g.y - b.y) < b.r + 16) { b.bag = 1; this.bags.splice(this.bags.indexOf(g), 1); sfx('coin'); break; }
-      if (b.bag && Math.hypot(this.van.x - b.x, this.van.y - b.y) < 70) { b.bag = 0; this.sc[b.p.pid] += 100; this.addBag(); sfx('win'); burst(this.van.x, this.van.y, ['#ffd23f', '#fff'], 16, 220, 0.6, 5); popEmo(this.van.x, this.van.y - 50, '💰'); }
-      if (Math.hypot(this.jail.x - b.x, this.jail.y - b.y) < this.jail.r + 12) for (const q of this.bs) if (q.jail) { q.jail = 0; q.x = this.jail.x - 90; q.vx = -300; sfx('boing'); popEmo(q.x, q.y - 30, '🔓'); }
+      if (b.jail > 0) { b.x = lerp(b.x, this.jail.x + Math.cos(b.p.join) * 20, 0.2); b.y = lerp(b.y, this.jail.y + Math.sin(b.p.join) * 14, 0.2); b.vx = b.vy = 0; continue; }
+      if (b.cop) { for (const q of this.bs) if (!q.cop && !q.jail && Math.hypot(q.x - b.x, q.y - b.y) < b.r + q.r) { q.jail = 1; const lost = q.bags; q.bags = 0; this.sc[b.p.pid] += 60 + lost * 20; sfx('honk'); popEmo(q.x, q.y - 30, '🚔'); vibe(q.p, [200, 80, 200]); shake(4); } continue; }
+      if (b.bags && Math.hypot(this.van.x - b.x, this.van.y - b.y) < 62) { const v = b.bags * 100; this.sc[b.p.pid] += v; b.bags = 0; sfx('win'); burst(this.van.x, this.van.y, ['#ffd23f', '#fff'], 18, 220, 0.6, 5); popEmo(this.van.x, this.van.y - 50, '+' + v); }
+      if (Math.hypot(this.jail.x - b.x, this.jail.y - b.y) < this.jail.r + 14) for (const q of this.bs) if (q.jail) { q.jail = 0; q.x = this.jail.x - 80; q.y = this.jail.y - 40; q.vx = -260; sfx('boing'); popEmo(q.x, q.y - 30, '🔓'); }
     }
     const robs = this.bs.filter((b) => !b.cop);
-    if (this.rt >= this.RT || (robs.length && robs.every((b) => b.jail))) {
-      if (robs.length && robs.every((b) => b.jail)) for (const b of this.bs) if (b.cop) this.sc[b.p.pid] += 100;
+    // كل الحرامية انمسكوا؟ الشرطة بتاخد بونص، والحرامية بيطلعوا من السجن بعد شوي (اللعبة بتكمّل للآخر)
+    if (robs.length && robs.every((b) => b.jail)) { this.allT = (this.allT || 0) + dt; if (this.allT === dt) { for (const b of this.bs) if (b.cop) this.sc[b.p.pid] += 150; popEmo(this.jail.x, this.jail.y - 60, '🚨'); sfx('honk'); } if (this.allT > 3) { this.allT = 0; robs.forEach((q, i) => { q.jail = 0; q.x = this.van.x + 40 + (i % 3) * 30; q.y = this.van.y - 60 - ((i / 3) | 0) * 30; q.vx = q.vy = 0; }); sfx('boing'); } } else this.allT = 0;
+    // كل سجين بيطلع لحاله بعد 12 ثانية
+    for (const q of robs) if (q.jail) { q.jt = (q.jt || 0) + dt; if (q.jt > 12) { q.jail = 0; q.jt = 0; q.x = this.jail.x - 80; q.y = this.jail.y - 40; popEmo(q.x, q.y - 30, '🔓'); } } else q.jt = 0;
+    if (this.rt >= this.RT) {
       if (this.round === 0 && this.n > 1) { this.ph = 'swap'; this.rt = 0; sfx('ding'); }
       else if (endSoon(this, 0.8)) { this.over = true; this.ranking = rankBy(this.ps, (p) => this.sc[p.pid]); }
     }
   },
+  go(p, b, tx, ty, wob = 0.05) { const [nx, ny] = navNext(this.nav, b.x, b.y, tx, ty); steer(p, nx, ny, b.x, b.y, wob); },
   bot(p) {
-    const b = bodyOf(this, p); if (!b || b.jail) return; p.in.a = 0;
-    if (b.cop) { const r = this.bs.filter((q) => !q.cop && !q.jail); if (!r.length) return; const tg = r.reduce((m, q) => (Math.hypot(q.x - b.x, q.y - b.y) < Math.hypot(m.x - b.x, m.y - b.y) ? q : m)); steer(p, tg.x + tg.vx * 0.25, tg.y + tg.vy * 0.25, b.x, b.y, 0.12); if (Math.hypot(tg.x - b.x, tg.y - b.y) < 150 && b.cd <= 0 && Math.random() < 0.05) p.in.a = 1; return; }
-    let tx, ty; const jailed = this.bs.some((q) => q.jail);
-    if (b.bag) { tx = this.van.x; ty = this.van.y; } else if (jailed && Math.random() < 0.5 && p.ai.free !== false) { tx = this.jail.x; ty = this.jail.y; } else { const g = this.bags.length ? this.bags.reduce((m, q) => (Math.hypot(q.x - b.x, q.y - b.y) < Math.hypot(m.x - b.x, m.y - b.y) ? q : m)) : null; if (!g) return; tx = g.x; ty = g.y; }
-    let fx = tx - b.x, fy = ty - b.y; const l = Math.hypot(fx, fy) || 1; fx /= l; fy /= l;
-    for (const q of this.bs) if (q.cop) { const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy) || 1; if (d < 150) { fx += (dx / d) * (150 - d) / 60; fy += (dy / d) * (150 - d) / 60; if (d < 90 && b.cd <= 0) p.in.a = 1; } }
-    const m = Math.hypot(fx, fy) || 1; p.in.x = fx / m; p.in.y = fy / m; b.fx = p.in.x; b.fy = p.in.y;
+    const b = bodyOf(this, p); if (!b || b.jail) return; p.in.a = 0; const ai = p.ai, V = this.vault, vx = V.x + V.w / 2, vy = V.y + V.h / 2;
+    if (b.cop) {
+      if (!ai.reached && Math.hypot(b.x - vx, b.y - vy) < 70) ai.reached = true;
+      const r = this.bs.filter((q) => !q.cop && !q.jail);
+      if (!ai.reached || !r.length) { this.go(p, b, vx, vy); return; }
+      const tg = r.reduce((m, q) => (Math.hypot(q.x - b.x, q.y - b.y) < Math.hypot(m.x - b.x, m.y - b.y) ? q : m));
+      this.go(p, b, tg.x + tg.vx * 0.2, tg.y + tg.vy * 0.2, 0.08); if (Math.hypot(tg.x - b.x, tg.y - b.y) < 130 && b.cd <= 0 && Math.random() < 0.05) p.in.a = 1; return;
+    }
+    if (ai.want == null || (b.bags === 0 && ai.done)) { ai.want = randi(2, 6); ai.done = false; }
+    const jailed = this.bs.some((q) => q.jail), copNear = this.bs.some((q) => q.cop && Math.hypot(q.x - b.x, q.y - b.y) < 120);
+    if (this.inVault(b) && b.bags < ai.want && !copNear) { p.in.x = 0; p.in.y = 0; if (Math.random() < 0.3) p.in.a = 1; return; }
+    if (b.bags >= ai.want || (copNear && b.bags)) { ai.done = true; this.go(p, b, this.van.x, this.van.y); return; }
+    if (jailed && b.bags === 0 && (ai.free = ai.free != null ? ai.free : Math.random() < 0.4)) { this.go(p, b, this.jail.x, this.jail.y); return; }
+    this.go(p, b, vx - 20, vy);
   },
   draw(c) {
-    const A = this.A, J = this.jail, V = this.van;
-    drawLayer(c, 'cops', (b) => { llGround(b, 'forest', 81, 0, 0, W, H); flFrame(b, A, 20, 'stone', 12);
-      flNoINK(() => { const R = llRng(81); flClip(b, A, 20); b.fillStyle = '#575d6b'; b.fillRect(A.x, A.y, A.w, A.h); flSpeckle(b, A, ['rgba(255,255,255,.15)', 'rgba(0,0,0,.25)'], 2000, R, 1.8); flCracks(b, A, 10, R);
-        b.fillStyle = 'rgba(255,255,255,.75)'; for (let x = A.x + 40; x < A.x + A.w - 20; x += 70) b.fillRect(x, A.y + A.h / 2 - 3, 38, 6);
-        b.fillStyle = '#c9ccd4'; b.fillRect(A.x, A.y, A.w, 40); b.fillRect(A.x, A.y + A.h - 40, A.w, 40); b.fillStyle = 'rgba(0,0,0,.15)'; for (let x = A.x; x < A.x + A.w; x += 44) { b.fillRect(x, A.y, 2, 40); b.fillRect(x, A.y + A.h - 40, 2, 40); }
-        b.fillStyle = '#e6c35a'; b.beginPath(); b.arc(V.x, V.y, 80, 0, TAU); b.fill(); b.fillStyle = 'rgba(0,0,0,.12)'; b.beginPath(); b.arc(V.x, V.y, 70, 0, TAU); b.fill();
-        b.fillStyle = '#3b4a7a'; b.beginPath(); b.arc(J.x, J.y, J.r + 10, 0, TAU); b.fill(); b.fillStyle = '#4f62a0'; b.beginPath(); b.arc(J.x, J.y, J.r, 0, TAU); b.fill();
-        b.restore(); flInnerShadow(b, A, 20, 26, 0.35); }); });
-    emo(c, '🚐', V.x, V.y - 6, 70); txt(c, TR('سيارة الحرامية'), V.x, V.y + 44, 12, '#fff');
-    // السجن: قضبان
-    { const o = INK_ON; INK_ON = false; c.strokeStyle = '#1b1f2e'; c.lineWidth = 5; for (let k = -4; k <= 4; k++) { const x = J.x + k * 13, h = Math.sqrt(Math.max(0, J.r * J.r - (k * 13) ** 2)); c.beginPath(); c.moveTo(x, J.y - h); c.lineTo(x, J.y + h); c.stroke(); } INK_ON = o; }
-    for (const g of this.bags) emo(c, '💰', g.x, g.y - 4 + Math.sin(this.t * 4 + g.ph) * 3, 28);
-    drawBodies(c, this.bs, { over: (b) => { emo(c, b.cop ? '👮' : '🦹', b.x, b.y - b.r - 28, 20); if (b.bag) emo(c, '💰', b.x + 16, b.y - 6, 20); } });
+    const A = this.A, J = this.jail, V = this.vault, VN = this.van;
+    drawLayer(c, 'cops', (b) => flNoINK(() => {
+      const R = llRng(81); b.fillStyle = '#4b505e'; b.fillRect(0, 0, W, H); flSpeckle(b, { x: 0, y: 0, w: W, h: H }, ['rgba(255,255,255,.12)', 'rgba(0,0,0,.25)'], 2600, R, 1.8); flCracks(b, { x: 0, y: 0, w: W, h: H }, 12, R);
+      // ممر الشرطة: بلاط أزرق
+      b.fillStyle = 'rgba(70,110,200,.35)'; b.fillRect(A.x, A.y, 812, 148 - A.y); b.fillRect(850, A.y, 940 - 850, V.y + 118 - A.y); b.fillRect(V.x + V.w, V.y + 70, 832 - V.x - V.w, 48);
+      b.fillStyle = 'rgba(255,255,255,.55)'; for (let x = A.x + 40; x < 800; x += 70) b.fillRect(x, 105, 36, 5);
+      b.font = '800 16px ' + FONT; b.textAlign = 'center'; b.fillStyle = 'rgba(255,255,255,.7)'; b.fillText('POLICE ➜', 420, 90);
+      // أرض الخزنة: بلاط دهبي
+      b.fillStyle = '#c9a646'; b.fillRect(V.x, V.y, V.w, V.h); for (let y = V.y; y < V.y + V.h; y += 24) for (let x = V.x + ((y / 24) % 2) * 12; x < V.x + V.w; x += 24) { b.fillStyle = 'rgba(255,255,255,.12)'; b.fillRect(x, y, 12, 12); }
+      // موقف سيارة الهروب
+      b.strokeStyle = 'rgba(255,210,63,.9)'; b.lineWidth = 4; b.setLineDash([12, 8]); b.beginPath(); b.arc(VN.x, VN.y, 62, 0, TAU); b.stroke(); b.setLineDash([]);
+      // السجن
+      b.fillStyle = '#2b3a6b'; b.beginPath(); b.ellipse(J.x, J.y, J.r + 8, J.r * 0.8 + 6, 0, 0, TAU); b.fill(); b.fillStyle = '#3e5199'; b.beginPath(); b.ellipse(J.x, J.y, J.r, J.r * 0.8, 0, 0, TAU); b.fill();
+      // الحيطان: طوب
+      for (const w of this.walls) { b.fillStyle = 'rgba(0,0,0,.35)'; b.fillRect(w.x + 4, w.y + 6, w.w, w.h); b.fillStyle = '#a4533a'; b.fillRect(w.x, w.y, w.w, w.h); b.strokeStyle = 'rgba(60,20,10,.5)'; b.lineWidth = 1.5; for (let yy = w.y + 6; yy < w.y + w.h; yy += 6) { b.beginPath(); b.moveTo(w.x, yy); b.lineTo(w.x + w.w, yy); b.stroke(); } b.fillStyle = '#d07a5a'; b.fillRect(w.x, w.y, w.w, 3); b.lineWidth = 2.5; b.strokeStyle = '#3b1a10'; b.strokeRect(w.x, w.y, w.w, w.h); }
+    }));
+    // كومات دهب جوّا الخزنة
+    { const o = INK_ON; INK_ON = false; for (const [x, y, k] of [[V.x + 50, V.y + 60, 1], [V.x + 130, V.y + 120, 1.1], [V.x + 60, V.y + 128, 0.8], [V.x + 140, V.y + 54, 0.8]]) { for (let i = 0; i < 6; i++) { const cx = x + (i % 3 - 1) * 10 * k, cy = y - ((i / 3) | 0) * 7 * k; c.fillStyle = '#b07d10'; c.beginPath(); c.ellipse(cx, cy + 2, 9 * k, 4 * k, 0, 0, TAU); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.ellipse(cx, cy, 9 * k, 4 * k, 0, 0, TAU); c.fill(); } } emo(c, '💰', V.x + V.w / 2, V.y + V.h / 2, 30); INK_ON = o; }
+    txt(c, TR('الخزنة'), V.x + V.w / 2, V.y + 30, 14, '#5a3e00', 'center', null);
+    emo(c, '🚐', VN.x, VN.y - 6, 64); txt(c, TR('سيارة الهروب'), VN.x, VN.y + 40, 12, '#fff');
+    { const o = INK_ON; INK_ON = false; c.strokeStyle = '#141a2e'; c.lineWidth = 4; for (let k = -3; k <= 3; k++) { const x = J.x + k * 12, h = Math.sqrt(Math.max(0, J.r * J.r - (k * 12) ** 2)) * 0.8; c.beginPath(); c.moveTo(x, J.y - h); c.lineTo(x, J.y + h); c.stroke(); } INK_ON = o; }
+    txt(c, TR('السجن'), J.x, J.y - J.r - 8, 12, '#fff');
+    // الأكياس مكوّمة ورا ضهر الحرامي (كل كيس كبسة)
+    drawBodies(c, this.bs, { opt: (b) => ({ av: amDress(AVT[b.p.color], b.cop ? { helmet: 37, eyewear: 0 } : { helmet: 41, eyewear: 4 }), pose: b.bags ? 'sack' : null, behind: b.bags ? (q, P) => { for (let i = 0; i < b.bags; i++) emo(q, '💰', P.back.x - P.fwd * (10 + (i % 2) * 14) * P.s, P.chest.y - (20 + i * 16) * P.s, 46 * P.s); } : null, over: null }), over: (b) => { if (b.bags) txt(c, 'x' + b.bags, b.x + 22, b.y - 8, 13, '#ffd23f', 'center', 'rgba(0,0,0,.6)'); } });
     const robs = this.bs.filter((b) => !b.cop), hc = hudC(c);
     hudTime(c, this.RT - this.rt);
     txt(hc, '🦹 ' + robs.filter((b) => !b.jail).length + '/' + robs.length, 300, 32, 18, '#fff', 'center', null);
     txt(hc, TR('جولة ') + (this.round + 1) + '/2', 660, 32, 16, '#ffe58a', 'center', null);
     if (this.ph === 'swap') { dim(0.5); title(c, TR('تبديل الأدوار! 🔄'), 480, 270, 46, '#ffd23f', '#1b2a57'); }
-    scoreChips(c, this.ps, (p) => this.sc[p.pid], 512);
+    scoreChips(c, this.ps, (p) => this.sc[p.pid], 520);
   },
 };
 
@@ -266,7 +319,7 @@ const Answers = {
       const k = 1 - this.t / this.WT; rrect(c, 120, 150, 720, 10, 5); c.fillStyle = 'rgba(255,255,255,.15)'; c.fill(); rrect(c, 120, 150, 720 * Math.max(0, k), 10, 5); c.fillStyle = k < 0.3 ? '#ff4d6d' : '#ffd23f'; c.fill();
       title(c, TR('اكتبوا أجوبتكم! ✍️'), 480, 250, 40, '#ffd23f', '#1b1140');
       const n = this.ps.length, gap = Math.min(110, 860 / n);
-      this.ps.forEach((p, i) => { const x = 480 + (i - (n - 1) / 2) * gap, y = 420, ok = !!this.ans[p.pid]; blob(c, x, y + (ok ? 0 : Math.sin(this.t * 6 + i) * 3), 24, p.color, { name: p.name, nameSize: 13, happy: ok }); emo(c, ok ? '✅' : '✍️', x + 22, y - 34, 22); });
+      this.ps.forEach((p, i) => { const x = 480 + (i - (n - 1) / 2) * gap, y = 420, ok = !!this.ans[p.pid]; podium(c, x, y + 24, 24, p.color); blob(c, x, y + (ok ? 0 : Math.sin(this.t * 6 + i) * 3), 24, p.color, { name: p.name, nameSize: 13, happy: ok }); emo(c, ok ? '✅' : '✍️', x + 22, y - 34, 22); });
     } else if (this.ph === 'vote' || this.ph === 'show') {
       const L = this.list || [], n = L.length, cols = n <= 4 ? 2 : n <= 6 ? 3 : 4, rows = Math.ceil(n / cols), cw = (840 - (cols - 1) * 14) / cols, ch = Math.min(110, (330 - (rows - 1) * 12) / rows);
       if (this.ph === 'vote') { const k = 1 - this.t / this.VT; rrect(c, 120, 150, 720, 10, 5); c.fillStyle = 'rgba(255,255,255,.15)'; c.fill(); rrect(c, 120, 150, 720 * Math.max(0, k), 10, 5); c.fillStyle = '#3ee08f'; c.fill(); }
@@ -340,7 +393,7 @@ const Trivia = {
       c.globalAlpha = 1;
     }
     const n = this.ps.length, gap = Math.min(110, 860 / n);
-    this.ps.forEach((p, i) => { const x = 480 + (i - (n - 1) / 2) * gap, y = 456, a = this.ans[p.pid];
+    this.ps.forEach((p, i) => { const x = 480 + (i - (n - 1) / 2) * gap, y = 456, a = this.ans[p.pid]; podium(c, x, y + 18, 18, p.color);
       blob(c, x, y, 18, p.color, { name: p.name, nameSize: 13, happy: rev && a && q && a.i === q.ci, dead: rev && (!a || a.i !== q.ci), alpha: p.online ? 1 : 0.4 });
       if (this.ph === 'ask' && a) txt(c, '✓', x, y + 32, 18, '#3ee08f'); if (rev && a && a.pts) txt(c, '+' + a.pts, x, y + 32, 15, '#3ee08f'); txt(c, this.tot[p.pid], x, y + 52, 13, 'rgba(255,255,255,.6)', 'center', null); });
   },

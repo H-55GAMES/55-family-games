@@ -186,7 +186,7 @@ const Stars = {
   desc: TR('لمّوا أكبر عدد من النجوم خلال 45 ثانية! إذا انفجرت قنبلة جنبك أو حدا اندفع عليك، بتوقع منك نجوم.'),
   hint: TR('حرّك بالعصا لتلم النجوم، والزر للاندفاع وخطف النجوم من غيرك'),
   init(ps) {
-    this.t = 0; this.D = 45; this.A = { x: 30, y: 66, w: 900, h: 452 }; this.endAt = null;
+    this.t = 0; this.D = 70; this.A = { x: 30, y: 66, w: 900, h: 452 }; this.endAt = null;
     this.bs = ps.map((p, i) => { const a = (i / ps.length) * TAU; return mkBody(p, 480 + Math.cos(a) * 130, 292 + Math.sin(a) * 110, 22); });
     this.score = {}; ps.forEach((p) => (this.score[p.pid] = 0));
     this.st = []; this.bombs = []; this.booms = []; this.bt = 5; this.target = 4 + ps.length;
@@ -251,14 +251,16 @@ const Stars = {
   },
   draw(c) {
     const A = this.A;
-    rrect(c, A.x, A.y, A.w, A.h, 24); c.fillStyle = '#0b1026'; c.fill(); c.lineWidth = 4; c.strokeStyle = 'rgba(167,139,250,.45)'; c.stroke();
+    // الفضاء كامل عالشاشة: سدم ملونة ونجوم بعيدة
+    drawLayer(c, 'stars-space', (b) => { flNoINK(() => { const g = b.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0a0e2a'); g.addColorStop(0.5, '#141038'); g.addColorStop(1, '#070a1f'); b.fillStyle = g; b.fillRect(0, 0, W, H);
+      for (const [x, y, r, col] of [[180, 140, 260, 'rgba(140,80,255,.22)'], [760, 420, 300, 'rgba(40,160,255,.18)'], [620, 90, 200, 'rgba(255,80,160,.14)'], [120, 470, 220, 'rgba(60,220,200,.12)']]) { const n = b.createRadialGradient(x, y, 0, x, y, r); n.addColorStop(0, col); n.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = n; b.fillRect(x - r, y - r, r * 2, r * 2); }
+      const R = llRng(77); for (let i = 0; i < 260; i++) { const z = R(); b.fillStyle = `rgba(255,255,255,${0.25 + z * 0.6})`; b.fillRect(R() * W, R() * H, 1 + z * 1.6, 1 + z * 1.6); }
+      circle(b, 880, 470, 70, '#3b2f6b'); circle(b, 862, 456, 70, '#5a4a9e'); b.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 6; i++) circle(b, 840 + R() * 60, 430 + R() * 60, 6 + R() * 10, 'rgba(30,20,60,.5)'); }); });
     for (let i = 0; i < 70; i++) { const x = 40 + ((i * 263) % 880), y = 75 + ((i * 151) % 440), tw = 0.4 + 0.6 * Math.abs(Math.sin(this.t * 2 + i)); c.globalAlpha = tw; c.fillStyle = '#fff'; c.fillRect(x, y, 2, 2); } c.globalAlpha = 1;
     for (const o of this.obs) { const s2 = 1 + o.hit * 0.5; circle(c, o.x, o.y, o.r * s2 + 6, 'rgba(255,255,255,.08)'); circle(c, o.x, o.y, o.r * s2, o.col); circle(c, o.x - o.r * 0.3, o.y - o.r * 0.3, o.r * 0.35 * s2, 'rgba(255,255,255,.3)'); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.beginPath(); c.ellipse(o.x, o.y, o.r * 1.6 * s2, o.r * 0.45 * s2, -0.3, 0, TAU); c.stroke(); }
     for (const o of this.bombs) {
       if (o.fuse < 1.2 && ((o.fuse * 8) | 0) % 2) { c.setLineDash([10, 8]); c.lineWidth = 3; c.strokeStyle = 'rgba(255,77,109,.8)'; c.beginPath(); c.arc(o.x, o.y, 115, 0, TAU); c.stroke(); c.setLineDash([]); }
-      circle(c, o.x, o.y + 14, 14, 'rgba(0,0,0,.25)');
-      circle(c, o.x, o.y, 17, o.fuse < 1 && ((o.fuse * 10) | 0) % 2 ? '#ff4d6d' : '#22163d');
-      circle(c, o.x - 5, o.y - 6, 5, 'rgba(255,255,255,.4)');
+      drawBomb(c, o.x, o.y, 17, o.fuse < 1 && ((o.fuse * 10) | 0) % 2); continue;
       c.strokeStyle = '#c9a36b'; c.lineWidth = 3; c.beginPath(); c.moveTo(o.x + 8, o.y - 13); c.lineTo(o.x + 14, o.y - 22); c.stroke();
       circle(c, o.x + 14, o.y - 23, 3 + Math.random() * 3, '#ffd23f');
     }
@@ -271,7 +273,7 @@ const Stars = {
     const list = [...this.bs].sort((a, b) => a.y - b.y);
     for (const b of list) {
       if (b.dash > 0) { c.globalAlpha = 0.35; circle(c, b.x - b.vx * 0.05, b.y - b.vy * 0.05, b.r * 0.9, b.p.color); c.globalAlpha = 1; }
-      blob(c, b.x, b.y, b.r, b.p.color, { lx: clamp(b.vx / 300, -1, 1), name: b.p.name + ' ' + this.score[b.p.pid], dead: b.stun > 0.3, walk: Math.hypot(b.vx, b.vy) / 200, mood: b.dash > 0 ? 'angry' : null });
+      blob(c, b.x, b.y, b.r, b.p.color, { pose: 'float', noShadow: true, behind: (q, P) => amJet(q, P, this.t, Math.min(1, Math.hypot(b.vx, b.vy) / 200)), front: (q, P) => amBubble(q, P), lx: clamp(b.vx / 300, -1, 1), name: b.p.name + ' ' + this.score[b.p.pid], stun: b.stun > 0.3, walk: Math.hypot(b.vx, b.vy) / 200, mood: b.dash > 0 ? 'angry' : null });
     }
     const left = Math.max(0, Math.ceil(this.D - this.t));
     panel(hudC(c), 430, 8, 100, 46, 23, left <= 5 ? 'rgba(255,77,109,.9)' : 'rgba(0,0,0,.45)');
@@ -334,7 +336,7 @@ const Race = {
       for (let yy = 0; yy * sq < lh; yy++) for (let xx = 0; xx < 2; xx++) { c.fillStyle = (xx + yy) % 2 ? '#fff' : '#222'; c.fillRect(FX - sq + xx * sq, y + yy * sq, sq, Math.min(sq, lh - yy * sq)); }
       c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(SX + 18, y + 4, 3, lh - 8);
       const rr = Math.min(22, lh * 0.32); const x = SX - r.disp * (SX - FX);
-      if (r.down > 0) { blob(c, x, y + lh / 2 + rr * 0.3, rr, r.p.color, { lx: -1, dead: true, noShadow: lh < 50 }); const t = performance.now() / 200; for (let k = 0; k < 3; k++) { const a = t + k * 2.09; emo(c, '⭐', x + Math.cos(a) * rr, y + lh / 2 - rr * 1.2 + Math.sin(a) * rr * 0.3, rr * 0.5); } }
+      if (r.down > 0) { blob(c, x, y + lh / 2 + rr * 0.3, rr, r.p.color, { lx: -1, stun: true, noShadow: lh < 50 }); const t = performance.now() / 200; for (let k = 0; k < 3; k++) { const a = t + k * 2.09; emo(c, '⭐', x + Math.cos(a) * rr, y + lh / 2 - rr * 1.2 + Math.sin(a) * rr * 0.3, rr * 0.5); } }
       else blob(c, x, y + lh / 2 + rr * 0.15 - Math.sin(r.hop * Math.PI) * rr * 0.5, rr, r.p.color, { lx: -1, ly: 0, sy: 1 + r.hop * 0.12, happy: !!r.done, walk: r.hop > 0 ? 1 : 0, noShadow: lh < 50 });
       if (!r.done && r.down <= 0) { const nx = r.last === 1 ? '◀' : '▶'; txt(c, nx, x - rr - 16, y + lh / 2, Math.min(18, lh * 0.32), 'rgba(255,255,255,.8)', 'center', null); }
       txt(c, r.p.name, x, y + lh / 2 - rr - 10, Math.min(15, lh * 0.28), '#fff');
@@ -349,7 +351,7 @@ const React = {
   id: 'react', title: TR('لا تستعجل!'), color: '#178c8f', controls: 'tap', label: TR('اضغط!'),
   desc: TR('استنوا لحد ما الدائرة تصير خضرا وتكتب "اضغط!" وبعدين اضغطوا بأسرع ما يمكن. اللي بيضغط بكّير بيخسر الجولة… وانتبهوا من الخدع 😈'),
   hint: TR('استنى اللون الأخضر، وبعدها اضغط بسرعة!'),
-  init(ps) { this.ps = ps; this.N = 5; this.round = 0; this.wins = {}; this.times = {}; ps.forEach((p) => { this.wins[p.pid] = 0; this.times[p.pid] = []; }); this.newRound(); this.t = 0; },
+  init(ps) { this.ps = ps; this.N = 7; this.round = 0; this.wins = {}; this.times = {}; ps.forEach((p) => { this.wins[p.pid] = 0; this.times[p.pid] = []; }); this.newRound(); this.t = 0; },
   newRound() { this.ph = 'wait'; this.t = 0; this.dur = rand(1.8, 4.6); this.decoy = Math.random() < 0.5 ? rand(0.7, this.dur - 0.7) : -1; this.dsfx = false; this.press = {}; this.foul = {}; this.winner = null; },
   update(dt) {
     this.t += dt;
@@ -395,7 +397,7 @@ const React = {
     const n = this.ps.length, gap = Math.min(110, 860 / n);
     this.ps.forEach((p, i) => {
       const x = 480 + (i - (n - 1) / 2) * gap, y = 452;
-      const foul = this.foul[p.pid], pr = this.press[p.pid];
+      const foul = this.foul[p.pid], pr = this.press[p.pid]; podium(c, x, y + 22, 22, p.color);
       blob(c, x, y, 22, p.color, { dead: foul, happy: this.winner === p, name: p.name, ly: -1, alpha: p.online ? 1 : 0.4 });
       if (foul) txt(c, TR('بكّير!'), x, y + 40, 15, '#ff4d6d');
       else if (pr != null) txt(c, (pr).toFixed(2) + 's', x, y + 40, 15, '#3ee08f');
@@ -422,7 +424,7 @@ const Quiz = {
   hint: TR('شوف السؤال على الشاشة الكبيرة واختار الجواب الصح من جوالك'),
   TL: 10,
   ui() { return { layout: 'info', title: TR('استعد! 🧠'), text: TR('الأجوبة رح تطلع هون على جوالك') }; },
-  init(ps) { this.ps = ps; this.N = 7; this.q = -1; this.tot = {}; ps.forEach((p) => (this.tot[p.pid] = 0)); this.ph = 'ready'; this.t = 0; this.cur = genQ(0); this.ans = {}; },
+  init(ps) { this.ps = ps; this.N = 9; this.q = -1; this.tot = {}; ps.forEach((p) => (this.tot[p.pid] = 0)); this.ph = 'ready'; this.t = 0; this.cur = genQ(0); this.ans = {}; },
   start() { this.next(); },
   next() {
     this.q++;
@@ -468,7 +470,7 @@ const Quiz = {
     }
     const n = this.ps.length, gap = Math.min(110, 860 / n);
     this.ps.forEach((p, i) => {
-      const x = 480 + (i - (n - 1) / 2) * gap, y = 468; const a = this.ans[p.pid];
+      const x = 480 + (i - (n - 1) / 2) * gap, y = 468; const a = this.ans[p.pid]; podium(c, x, y + 18, 18, p.color);
       blob(c, x, y, 18, p.color, { name: p.name, nameSize: 13, happy: rev && a && a.i === q.ci, dead: rev && (!a || a.i !== q.ci), alpha: p.online ? 1 : 0.4 });
       if (this.ph === 'ask' && a) txt(c, '✓', x, y + 34, 18, '#3ee08f');
       if (rev && a && a.pts) txt(c, '+' + a.pts, x, y + 34, 15, '#3ee08f');
@@ -538,9 +540,9 @@ Quiz.bot = function (p, dt) {
 };
 
 // ============ أدوات مشتركة لألعاب الأسئلة ============
-function playersRow(c, g, y, fn) {
+function playersRow(c, g, y, fn, noPod) {
   const n = g.ps.length, gap = Math.min(110, 860 / n);
-  g.ps.forEach((p, i) => { const x = 480 + (i - (n - 1) / 2) * gap; fn(p, x, y); });
+  g.ps.forEach((p, i) => { const x = 480 + (i - (n - 1) / 2) * gap; if (!noPod) podium(c, x, y + 18, 18, p.color); fn(p, x, y); });
 }
 function choiceBoxes(c, opts, ci, rev, y0, labels) {
   for (let i = 0; i < 4; i++) {
@@ -556,7 +558,7 @@ function choiceBoxes(c, opts, ci, rev, y0, labels) {
 // لعبة أسئلة عامة: جواب واحد من أربعة، الأسرع بياخد أكتر
 function makeChoiceGame(cfg) {
   return Object.assign({
-    controls: 'choice', TL: 10, N: 6, memo: 0,
+    controls: 'choice', TL: 10, N: 8, memo: 0,
     ui() { return { layout: 'info', title: TR('استعد! 👀'), text: TR('الأجوبة رح تطلع هون على جوالك') }; },
     init(ps) { this.ps = ps; this.q = -1; this.tot = {}; ps.forEach((p) => (this.tot[p.pid] = 0)); this.ph = 'ready'; this.t = 0; this.cur = null; this.ans = {}; },
     start() { this.next(); },
@@ -861,7 +863,7 @@ const Simon = {
 // ============ 9) عدّ بسرعة ============
 const COUNT_SETS = [['🍎', '🍌', '🍇'], ['🐶', '🐱', '🐭'], ['⭐', '🌙', '☁️'], ['🚗', '🚲', '✈️'], ['⚽', '🏀', '🎈'], ['🐟', '🐢', '🐸'], ['🍓', '🍒', '🍋']];
 const Count = makeChoiceGame({
-  id: 'count', N: 6, TL: 9, memo: 1,
+  id: 'count', N: 8, TL: 9, memo: 1,
   desc: TR('شوية أشكال بتطلع على الشاشة لثواني قليلة وبعدين بتختفي. عدّوا الشكل المطلوب بسرعة واختاروا العدد الصح من جوالاتكم!'),
   hint: TR('عدّ الشكل اللي فوق، وبعدين اختار الرقم الصح'),
   memoTime() { return Math.max(2.4, 4.2 - this.q * 0.3); },

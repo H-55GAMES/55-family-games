@@ -22,7 +22,7 @@
   const safeColor = (c) => (/^#[0-9a-fA-F]{3,8}$/.test(String(c)) ? c : '#888');
   const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
   const avCache = {};
-  function avSrc(av, color) { if (!av) return ''; av = normAv(av); const k = [av.a, av.hat, av.face, av.fit, color].join('_'); if (!avCache[k]) { const u = avatarURL(av, color, 140); if (!u) return ''; avCache[k] = u; } return avCache[k]; }
+  function avSrc(av, color) { if (!av) return ''; av = normAv(av); const k = avKey(av) + '_' + color; if (!avCache[k]) { const u = avatarURL(av, color, typeof AM_IMG !== 'undefined' && AM_IMG ? (AM_HD ? Math.round(150 * AM_DPR) : 220) : 140); if (!u) return ''; avCache[k] = u; } return avCache[k]; }
   const avatar = (size, cls) => { const s = avSrc(me.av, me.color); return s ? `<img class="av ${cls || ''}" src="${s}" style="width:${size * 0.8}px;height:${size}px" alt="">` : `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${safeColor(me.color)}"></div>`; };
   const kic = (k, s = 20) => (typeof KICONS !== 'undefined' && KICONS[k] ? `<img class="ki" src="${KICONS[k]}" style="width:${s}px;height:${s}px" alt="">` : '');
   const icon = (k, s = 22) => (IMG_ICONS[k] ? `<img src="${IMG_ICONS[k]}" style="width:${s}px;height:${s}px" alt="">` : '');
@@ -212,19 +212,38 @@
   }
 
   // اللوبي: تصميم الشخصية (حيوان، لون، قبعة، وجه، لبس)
-  let lobTab = 'a';
+  let lobTab = 'a', mkCat = 'hair', sentSaved = false, lastLob = null;
+  // محرّر الشخصية: فئات القطع (المفتاح، الأيقونة، الاسم، نوع الصورة المصغرة، رقمها بالمصفوفة)
+  const MK = [['hair', '💇', 'شعر', 'head', 0], ['hcol', '🎨', 'لون الشعر', '', 13], ['skin', '✋', 'البشرة', '', 12], ['eyes', '👀', 'عيون', 'head', 3], ['brow', '〰️', 'حواجب', 'head', 2], ['mouth', '👄', 'تم', 'head', 4], ['beard', '🧔', 'دقن', 'head', 5], ['helmet', '🧢', 'قبعة', 'head', 1], ['eyewear', '🕶️', 'نظارة', 'head', 6], ['top', '👕', 'بلوزة', 'body', 7], ['bottom', '👖', 'بنطلون', 'legs', 8], ['boots', '👟', 'حذا', 'feet', 9], ['gloves', '🧤', 'كفوف', 'body', 10], ['back', '🎒', 'شنطة', 'back', 11]];
+  const USE_AM = typeof AM !== 'undefined';
+  window.onRigReady = () => { for (const k in avCache) delete avCache[k]; if (lastLob && ui && ui.layout === 'lobby') lobby(lastLob); };
+  if (typeof amLoadHD === 'function' && typeof AM !== 'undefined') amLoadHD();
+  function setSpec(sp, quiet) { sp = amValid(sp); if (!sp) return; me.av = Object.assign({}, me.av || { a: 0 }, { s: sp }); LS('amav', JSON.stringify(sp)); input({ s: sp, quiet: quiet ? 1 : 0 }); }
+  let building = false, bCat = 'hair';
   function lobby(u) {
+    lastLob = u;
+    if (USE_AM) { if (!sentSaved) { sentSaved = true; let sv = null; try { sv = amValid(JSON.parse(LS('amav') || 'null')); } catch (e) {} if (sv && !(me.av && me.av.s)) setSpec(sv, true); } return building ? builder(u) : lobbyAM(u); }
+    if (USE_AM && !sentSaved) { sentSaved = true; let sv = null; try { sv = amValid(JSON.parse(LS('amav') || 'null')); } catch (e) {} if (sv && !(me.av && me.av.s)) setSpec(sv, true); }
     const taken = new Set(u.taken || []), av = me.av || { a: 0, hat: 0, face: 0, fit: 0 };
-    const tabs = USE_PETS ? (typeof PET_NOHAT !== 'undefined' ? [['a', '🙂', TR('شخصية')], ['color', '🎨', TR('لون')]] : [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')]]) : [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')], ['face', '🕶️', TR('وجه')], ['fit', '👕', TR('لبس')]];
+    const tabs = USE_AM ? [['a', '⭐', TR('جاهزين')], ['make', '✂️', TR('اصنع')], ['color', '🎨', TR('لون')]] : USE_PETS ? (typeof PET_NOHAT !== 'undefined' ? [['a', '🙂', TR('شخصية')], ['color', '🎨', TR('لون')]] : [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')]]) : [['a', '🐼', TR('حيوان')], ['color', '🎨', TR('لون')], ['hat', '🎩', TR('قبعة')], ['face', '🕶️', TR('وجه')], ['fit', '👕', TR('لبس')]];
     const L = { hat: HATS, face: FACES, fit: FITS };
     let grid = '', cols = 6;
     if (lobTab === 'color') grid = COLORS.map((c, i) => `<button data-k="color" data-v="${i}" class="${i === u.ci ? 'sel' : ''}" ${taken.has(i) ? 'disabled' : ''}><div class="sw" style="background:${c}"></div></button>`).join('');
+    let extra = '';
+    if (USE_AM && lobTab === 'a') { cols = 5; grid = Array.from({ length: nAnimals() }, (_, i) => i).map((i) => `<button data-k="a" data-v="${i}" class="${!av.s && av.a === i ? 'sel' : ''}"><img src="${avSrc({ a: i }, me.color)}" alt=""></button>`).join(''); }
+    else if (USE_AM && lobTab === 'make') {
+      const sp = amSpec(av).slice(), M = MK.find((m) => m[0] === mkCat) || MK[0], ix = M[4];
+      extra = `<div class="cats">${MK.map((m) => `<button data-c="${m[0]}" class="${m[0] === mkCat ? 'sel' : ''}">${m[1]}<small>${TR(m[2])}</small></button>`).join('')}<button data-c="rnd" class="rnd">🎲<small>${TR('عشوائي')}</small></button></div>`;
+      if (mkCat === 'hcol' || mkCat === 'skin') { cols = 6; grid = (mkCat === 'hcol' ? AM_HAIR : AM_SKIN).map((c, i) => `<button data-k="sp" data-i="${ix}" data-v="${i}" class="${sp[ix] === i ? 'sel' : ''}"><div class="sw" style="background:${c}"></div></button>`).join(''); }
+      else { cols = 6; const L = AM.cat[mkCat], opt = !AM_REQ[mkCat]; const ids = (opt ? [0] : []).concat(L.map((e, i) => (e ? i + 1 : -1)).filter((v) => v > 0));
+        grid = ids.map((v) => { const t = sp.slice(); t[ix] = v; const im = v || mkCat === 'hair' ? amThumb(amValid(t), me.color, M[3]) : ''; return `<button data-k="sp" data-i="${ix}" data-v="${v}" class="${sp[ix] === v ? 'sel' : ''}">${im ? `<img src="${im}" alt="">` : kic('cross', 26)}</button>`; }).join(''); }
+    }
     else if (lobTab === 'a') grid = Array.from({ length: nAnimals() }, (_, i) => i).map((i) => `<button data-k="a" data-v="${i}" class="${av.a === i ? 'sel' : ''}"><img src="${avSrc(Object.assign({}, av, { a: i }), me.color)}" alt=""></button>`).join('');
     else { cols = 5; grid = L[lobTab].map((_, i) => `<button data-k="${lobTab}" data-v="${i}" class="${av[lobTab] === i ? 'sel' : ''}">${i ? `<img src="${avSrc(Object.assign({}, av, { [lobTab]: i }), me.color)}" alt="">` : kic('cross', 26)}</button>`).join(''); }
     $app.innerHTML = topBar(u.vip ? tag(TR('👑 المسؤول')) : '') + `
       <div class="stage">
         <div class="col" style="width:36%;gap:6px">
-          ${avatar(Math.min(170, innerHeight * 0.42), 'bob')}
+          ${avatar(Math.min(150, innerHeight * 0.36), 'bob')}
           <div class="sub" style="font-size:14px;line-height:1.3">${esc(u.text || '')}</div>
           ${u.teams ? `<button class="btn sm ${u.team === 1 ? 'blue' : 'red'}" id="tswap">${esc(u.teamName || '')} ⇄</button>` : ''}
           ${u.vip ? `<div class="row"><button class="btn sm ${u.teams ? 'green' : 'grey'}" id="tmode">${u.teams ? TR('🔴🔵 فرق') : TR('👤 فردي')}</button>${u.teams ? `<button class="btn sm purple" id="tshuf">🔀</button>` : ''}</div>` : ''}
@@ -234,7 +253,7 @@
         <div class="col grow" style="align-items:stretch;padding:8px 10px 8px 0">
           <div class="panel" style="flex:1">
             <div class="tabs">${tabs.map(([k, e, t]) => `<button data-t="${k}" class="${k === lobTab ? 'sel' : ''}">${e} ${t}</button>`).join('')}</div>
-            <div class="pick" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
+            ${extra}<div class="pick" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
           </div>
         </div>
       </div>`;
@@ -242,9 +261,12 @@
     document.querySelectorAll('.pick button').forEach((b) => on(b, 'click', () => {
       if (b.disabled) return; const k = b.dataset.k, v = Number(b.dataset.v); vib(15);
       const sc = document.querySelector('.pick').scrollTop;
-      if (k === 'color') { me.color = COLORS[v]; u.ci = v; input({ color: v }); } else { me.av = Object.assign({}, av, { [k]: v }); input(k === 'a' ? { animal: v } : { [k]: v }); }
+      if (k === 'sp') { const sp = amSpec(av).slice(); sp[Number(b.dataset.i)] = v; setSpec(sp); }
+      else if (USE_AM && k === 'a') { me.av = { a: v, hat: 0, face: 0, fit: 0 }; LS('amav', ''); input({ animal: v }); }
+      else if (k === 'color') { me.color = COLORS[v]; u.ci = v; input({ color: v }); } else { me.av = Object.assign({}, av, { [k]: v }); input(k === 'a' ? { animal: v } : { [k]: v }); }
       lobby(u); const pk = document.querySelector('.pick'); if (pk) pk.scrollTop = sc;
     }));
+    document.querySelectorAll('.cats button').forEach((b) => on(b, 'click', () => { vib(10); if (b.dataset.c === 'rnd') { setSpec(amRandom()); } else mkCat = b.dataset.c; const cs = document.querySelector('.cats').scrollLeft; lobby(u); const c2 = document.querySelector('.cats'); if (c2) c2.scrollLeft = cs; }));
     on(document.getElementById('poke'), 'click', () => { input({ poke: 1 }); vib(20); });
     on(document.getElementById('tswap'), 'click', () => { input({ team: 1 }); vib(20); });
     on(document.getElementById('tmode'), 'click', () => { input({ teams: 1 }); vib(20); });
@@ -252,6 +274,101 @@
     on(document.getElementById('pickg'), 'click', () => { input({ pickGames: 1 }); vib(30); });
     on(document.getElementById('bplus'), 'click', () => { input({ bot: 1 }); vib(15); });
     on(document.getElementById('bminus'), 'click', () => { input({ bot: -1 }); vib(15); });
+  }
+
+  // ---------- لوبي الجوال (ستايل ألعاب): شخصية كبيرة حيّة على منصة، أسهم، أزرار تحت، وجاهز ----------
+  const SVG = (d, sz = 26, sw = 2.6) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC = {
+    prev: '<path d="M15 4.5 7.5 12l7.5 7.5"/>', next: '<path d="M9 4.5l7.5 7.5L9 19.5"/>',
+    games: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r=".6" fill="currentColor"/><circle cx="17.8" cy="13.6" r=".6" fill="currentColor"/>',
+    botp: '<rect x="4" y="8" width="13" height="10" rx="3"/><path d="M10.5 8V5M8 12.5h.01M13 12.5h.01M8.5 15.2h4"/><path d="M20 4v5M17.5 6.5h5"/>',
+    botm: '<rect x="4" y="8" width="13" height="10" rx="3"/><path d="M10.5 8V5M8 12.5h.01M13 12.5h.01M8.5 15.2h4"/><path d="M17.5 6.5h5"/>',
+    solo: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/>',
+    team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M2.8 19.5c.6-3.3 2.9-5 5.7-5s5.1 1.7 5.7 5M14.5 14.3c2.9-.4 5.6 1.2 6.4 4.7"/>',
+    shuf: '<path d="M3 7h3.5c4.5 0 6.5 10 11 10H21M3 17h3.5c1.8 0 3-1.5 4-3.3M14 8.6C15 7.6 16 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>',
+    swap: '<path d="M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5"/>',
+    wave: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4a1.5 1.5 0 0 1 3 0v7M14 10.5V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6.5 7-3 0-4.6-1.6-6-4.5L3 13.4a1.4 1.4 0 0 1 2.3-1.6L8 15"/>',
+    check: '<path d="M4.5 12.5l5 5 10-11"/>', brush: '<path d="M14.5 4.5l5 5L10 19H5v-5z"/><path d="M12.5 6.5l5 5"/>', none: '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>',
+  };
+  let heroStop = null;
+  function lobbyAM(u) {
+    if (heroStop) heroStop();
+    const n = nAnimals(), vipBtns = u.vip ? [
+      ['pickg', IC.games, TR('اختيار الألعاب'), 'gold'],
+      ['bplus', IC.botp, TR('ضيف بوت'), '', !u.free],
+      ['bminus', IC.botm, TR('شيل بوت'), '', !u.bots],
+      ['tmode', u.teams ? IC.team : IC.solo, u.teams ? TR('فرق') : TR('فردي'), ''],
+    ].concat(u.teams ? [['tshuf', IC.shuf, TR('خربط الفرق'), ''], ['tswap', IC.swap, esc(u.teamName || ''), '']] : []) : [['poke', IC.wave, TR('سلّم عالكل'), '']].concat(u.teams ? [['tswap', IC.swap, esc(u.teamName || ''), '']] : []);
+    const hh = Math.round(Math.min((innerHeight - 46) * 0.66, 290)), hw = Math.round(hh * 0.95);
+    $app.innerHTML = topBar(u.vip ? tag(TR('👑 المسؤول')) : '') + `
+      <div class="stage lobx" style="direction:ltr">
+        <canvas class="scene" id="lsc"></canvas>
+        <button class="buildbtn" id="buildb"><span class="bhead"><img src="${amThumb(amSpec(me.av || { a: 0 }), me.color, 'head')}" alt=""></span><b>${TR('ابني شخصيتك')}<small>${TR('شعر، لبس، ألوان…')}</small></b><span class="bgo">${SVG(IC.brush, 18, 2.4)}</span></button>
+        <div class="hero">
+          <button class="arr" id="prevc" aria-label="prev">${SVG(IC.prev, 30, 3)}</button>
+          <div class="herobox"><div class="hname"><i style="background:${safeColor(me.color)}"></i>${esc(me.name || '')}</div><canvas id="heroc" style="width:${hw}px;height:${hh}px"></canvas></div>
+          <button class="arr" id="nextc" aria-label="next">${SVG(IC.next, 30, 3)}</button>
+        </div>
+        <div class="tiles">${vipBtns.map(([id, ic, t, cl, dis]) => `<button class="tile ${cl}" id="${id}" ${dis ? 'disabled' : ''}><i>${SVG(ic, 26, 2.2)}</i><b>${t}</b></button>`).join('')}</div>
+        <button class="readyb ${u.ready ? 'on' : ''}" id="readyb"><span>${u.ready ? SVG(IC.check, 26, 3.4) : ''}${TR('جاهز')}</span><small>${Number(u.nReady) || 0}/${Number(u.nHum) || 1} ${TR('جاهزين')}</small></button>
+      </div>`;
+    sceneBG(document.getElementById('lsc'));
+    heroStop = amHero(document.getElementById('heroc'), () => me.av || { a: 0 }, () => safeColor(me.color));
+    const step = (d) => { const cur = me.av && me.av.s ? -1 : ((me.av && me.av.a) | 0); const k = cur < 0 ? Math.floor(Math.random() * n) : (cur + d + n) % n; me.av = { a: k, hat: 0, face: 0, fit: 0 }; LS('amav', ''); input({ animal: k }); vib(15); const im = document.querySelector('.bhead img'); if (im) im.src = amThumb(amSpec(me.av), me.color, 'head'); };
+    on(document.getElementById('prevc'), 'click', () => step(-1)); on(document.getElementById('nextc'), 'click', () => step(1));
+    on(document.getElementById('buildb'), 'click', () => { building = true; vib(15); builder(u); });
+    on(document.getElementById('readyb'), 'click', () => { u.ready = !u.ready; input({ ready: u.ready ? 1 : 0 }); vib(u.ready ? [30, 40, 30] : 15); lobbyAM(u); });
+    on(document.getElementById('poke'), 'click', () => { input({ poke: 1 }); vib(20); });
+    on(document.getElementById('tswap'), 'click', () => { input({ team: 1 }); vib(20); });
+    on(document.getElementById('tmode'), 'click', () => { input({ teams: 1 }); vib(20); });
+    on(document.getElementById('tshuf'), 'click', () => { input({ shuffleTeams: 1 }); vib(20); });
+    on(document.getElementById('pickg'), 'click', () => { input({ pickGames: 1 }); vib(30); });
+    on(document.getElementById('bplus'), 'click', () => { input({ bot: 1 }); vib(15); });
+    on(document.getElementById('bminus'), 'click', () => { input({ bot: -1 }); vib(15); });
+  }
+  // خلفية المنظر بدقة الشاشة (مرسومة بالكود، بتنحفظ مرة وحدة لكل قياس)
+  const _scn = {};
+  function sceneBG(cv) {
+    if (!cv) return; const W = cv.clientWidth, H = cv.clientHeight, d = AM_DPR, k = W + 'x' + H;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d); const c = cv.getContext('2d');
+    if (!_scn[k]) { const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const b = o.getContext('2d'); b.scale(d, d); drawLobbyScene(b, W, H); _scn[k] = o; }
+    c.drawImage(_scn[k], 0, 0);
+  }
+  // ---------- صفحة «ابني شخصيتك»: الأقسام فوق (4 بكل سطر)، والخيارات تحت (3 بكل سطر) ----------
+  const BCATS = [['hair', 'شعر', 'head', 0, 'hair'], ['hcol', 'لون الشعر', 'sw', 13, 'hair'], ['skin', 'البشرة', 'sw', 12, 'skin'], ['eyes', 'عيون', 'face', 3, 'eyes'],
+    ['brow', 'حواجب', 'face', 2, 'brow'], ['mouth', 'تم', 'face', 4, 'mouth'], ['beard', 'دقن', 'face', 5, 'beard'], ['helmet', 'قبعة', 'head', 1, 'head'],
+    ['eyewear', 'نظارات', 'face', 6, 'eyewear'], ['top', 'بلوزة', 'body', 7, 'top'], ['bottom', 'بنطلون', 'legs', 8, 'bottom'], ['boots', 'حذا', 'feet', 9, 'shoes'],
+    ['gloves', 'كفوف', 'body', 10, 'gloves'], ['back', 'شنطة', 'back', 11, 'back']];
+  function builder(u) {
+    if (heroStop) heroStop(); amLoadHD();
+    const sp = amSpec(me.av || { a: 0 }).slice(), C = BCATS.find((x) => x[0] === bCat) || BCATS[0], ix = C[3];
+    const catIc = (c) => { const im = typeof AM_UI_ICON !== 'undefined' && AM_UI_ICON[c[4]];
+      const dot = c[2] === 'sw' ? `<em style="background:${c[0] === 'hcol' ? AM_HAIR[sp[13]] : AM_SKIN[sp[12]]}"></em>` : '';
+      return (im ? `<img src="${im}" alt="">` : '') + dot; };
+    let opts = '';
+    if (C[2] === 'sw') opts = (C[0] === 'hcol' ? AM_HAIR : AM_SKIN).map((col, i) => `<button class="bop sw ${sp[ix] === i ? 'sel' : ''}" data-v="${i}"><span class="swc" style="background:${col}"></span>${sp[ix] === i ? `<u>${SVG(IC.check, 14, 3.6)}</u>` : ''}</button>`).join('');
+    else { const L = AM.cat[C[0]], ids = (AM_REQ[C[0]] ? [] : [0]).concat(L.map((e, i) => (e ? i + 1 : -1)).filter((v) => v > 0));
+      opts = ids.map((v) => { const im = v || C[0] === 'hair' ? amItem(C[0], v, me.color, sp[12], sp[13]) : ''; const on_ = sp[ix] === v;
+        return `<button class="bop ${on_ ? 'sel' : ''}" data-v="${v}">${im ? `<img src="${im}" alt="">` : `<span class="none">${SVG(IC.none, 30, 2.2)}<small>${TR('بدون')}</small></span>`}${on_ ? `<u>${SVG(IC.check, 14, 3.6)}</u>` : ''}</button>`; }).join(''); }
+    const hh = Math.round(Math.min(innerHeight * 0.64, 300)), hw = Math.round(hh * 0.9);
+    $app.innerHTML = topBar(tag(TR('ابني شخصيتك'))) + `
+      <div class="stage bld" style="direction:ltr">
+        <canvas class="scene" id="lsc"></canvas>
+        <div class="bleft">
+          <div class="bcats">${BCATS.map((c) => `<button class="bcat ${c[0] === bCat ? 'sel' : ''}" data-c="${c[0]}"><i>${catIc(c)}</i><b>${TR(c[1])}</b></button>`).join('')}</div>
+          <div class="bopts">${opts}</div>
+        </div>
+        <div class="bright">
+          <div class="herobox"><canvas id="heroc" style="width:${hw}px;height:${hh}px"></canvas></div>
+          <button class="readyb on" id="bdone"><span>${SVG(IC.check, 24, 3.4)}${TR('تم')}</span></button>
+        </div>
+      </div>`;
+    sceneBG(document.getElementById('lsc'));
+    heroStop = amHero(document.getElementById('heroc'), () => me.av || { a: 0 }, () => safeColor(me.color));
+    const bo = document.querySelector('.bopts');
+    document.querySelectorAll('.bcat').forEach((b) => on(b, 'click', () => { bCat = b.dataset.c; vib(10); builder(u); }));
+    document.querySelectorAll('.bop').forEach((b) => on(b, 'click', () => { const v = Number(b.dataset.v), t = sp.slice(); t[ix] = v; setSpec(t); vib(12); const st = bo.scrollTop; builder(u); const b2 = document.querySelector('.bopts'); if (b2) b2.scrollTop = st; }));
+    on(document.getElementById('bdone'), 'click', () => { building = false; vib(20); lobbyAM(u); });
   }
 
   // تحكم المسؤول بين الجولات
@@ -348,7 +465,7 @@
     $app.innerHTML = topBar(tag(u.title)) + `
       <div class="stage" style="direction:ltr">
         <div class="zone" id="zone"><div class="hint">${TR('حط إصبعك بأي مكان وحرّك 👆')}</div><div class="base" id="base" style="left:50%;top:50%;background-image:url(${IMG_UI.joystick_circle_pad_a})"><div class="knob" id="knob" style="background:${me.color}"></div></div></div>
-        ${hasBtn ? `<div class="act"><div class="abtn" id="abtn" style="background:${me.color}">${icon('burst', 44)}<span>${esc(u.label)}</span></div></div>` : ''}
+        ${hasBtn ? `<div class="act${u.label2 ? ' two' : ''}">${u.label2 ? `<div class="abtn bbtn" id="bbtn">${icon('back', 30)}<span>${esc(u.label2)}</span></div>` : ''}<div class="abtn" id="abtn" style="background:${me.color}">${icon('burst', 44)}<span>${esc(u.label)}</span></div></div>` : ''}
       </div>`;
     const zone = document.getElementById('zone'), base = document.getElementById('base'), knob = document.getElementById('knob'), ab = document.getElementById('abtn');
     let sid = null, ox = 0, oy = 0, sx = 0, sy = 0, lastSent = '';
@@ -370,12 +487,13 @@
     });
     const end = (e) => { if (e.pointerId !== sid) return; sid = null; sx = 0; sy = 0; knob.style.transform = ''; push(true); };
     on(zone, 'pointerup', end); on(zone, 'pointercancel', end);
-    if (ab) {
-      const act = ab.parentElement; let aid = null;
-      on(act, 'pointerdown', (e) => { e.preventDefault(); aid = e.pointerId; try { act.setPointerCapture(aid); } catch {} ab.classList.add('on'); input({ a: 1 }); vib(15); });
-      const aend = (e) => { if (e.pointerId !== aid) return; aid = null; ab.classList.remove('on'); input({ a: 0 }); };
-      on(act, 'pointerup', aend); on(act, 'pointercancel', aend);
-    }
+    const hold = (el, area, key) => { let aid = null;
+      on(area, 'pointerdown', (e) => { e.preventDefault(); aid = e.pointerId; try { area.setPointerCapture(aid); } catch {} el.classList.add('on'); input({ [key]: 1 }); vib(15); });
+      const aend = (e) => { if (e.pointerId !== aid) return; aid = null; el.classList.remove('on'); input({ [key]: 0 }); };
+      on(area, 'pointerup', aend); on(area, 'pointercancel', aend); };
+    const bb = document.getElementById('bbtn');
+    if (ab) hold(ab, bb ? ab : ab.parentElement, 'a');
+    if (bb) hold(bb, bb, 'b');
   }
 
   // الضغط: الشاشة كلها زر واحد
