@@ -6,6 +6,8 @@ const path = require('path');
 const os = require('os');
 const { WebSocketServer } = require('ws');
 const https = require('https');
+const zlib = require('zlib');
+const crypto = require('crypto');
 
 // ---------- اقتراحات الألعاب: بتوصل على تيليغرام (TELEGRAM_TOKEN) + نسخة احتياطية ----------
 const SUG_FILE = path.join(__dirname, 'suggestions.jsonl');
@@ -87,23 +89,75 @@ const server = http.createServer((req, res) => {
   else if (url === '/tv' || url === '/tv/' || url === '/host') url = '/host.html';
   else if (url === '/play' || url === '/play/' || url === '/p') url = '/play.html';
   else if (url === '/watch' || url === '/watch/' || url === '/w' || url === '/w/') url = '/watch.html';
+  if (url === '/en' || url === '/en/') url = '/home.html', req._en = true;
+  if (url === '/privacy' || url === '/privacy/') url = '/privacy.html';
   const fp = path.normalize(path.join(PUB, url));
   if (!fp.startsWith(PUB)) { res.writeHead(403); return res.end(); }
-  fs.readFile(fp, (err, data) => {
-    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
-    const ext = path.extname(fp), type = MIME[ext] || 'application/octet-stream';
-    const cache = /\.(mp4|jpg|png|woff2)$/.test(ext) ? 'public, max-age=86400' : 'no-cache';
-    const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
-    if (range && ext === '.mp4') { // الفيديو لازم يدعم التقطيع (آيفون)
-      const size = data.length, start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], size - 1) : size - 1;
-      if (start >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
-      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': cache });
-      return res.end(data.subarray(start, end + 1));
-    }
-    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache, 'Accept-Ranges': ext === '.mp4' ? 'bytes' : 'none' });
-    res.end(data);
-  });
+  serveFile(req, res, fp);
 });
+
+// ---------- الملفات: ضغط (br/gzip) + ETag + كاش طويل للملفات المرقّمة (?v=) — بدون أي تغيير بالمحتوى ----------
+const FCACHE = new Map();
+const ZIP_EXT = /\.(html|js|css|json|svg|txt|xml|webmanifest)$/;
+function loadFile(fp) {
+  let st; try { st = fs.statSync(fp); } catch { return null; } if (!st.isFile()) return null;
+  let f = FCACHE.get(fp); if (f && f.mtime === st.mtimeMs && f.size === st.size) return f;
+  const data = fs.readFileSync(fp); f = { mtime: st.mtimeMs, size: st.size, data, tag: crypto.createHash('sha1').update(data).digest('hex').slice(0, 12) }; FCACHE.set(fp, f); return f;
+}
+// صفحات HTML: منزيد ?v=بصمة الملف على كل سكربت/ستايل محلي، فالمتصفح بيحفظهم سنة وبيجيب الجديد بس لما يتغيّروا
+function htmlFor(fp, f, en) {
+  const key = en ? 'en' : 'ar';
+  const deps = (f.deps || []).map((d) => { const q = loadFile(d); return q ? q.tag : ''; }).join(',');
+  if (f.html && f.html[key] && f.html[key].deps === deps) return f.html[key];
+  let s = f.data.toString('utf8'); const dl = [];
+  s = s.replace(/(<script[^>]+src=|<link[^>]+href=)"([^"?#:]+\.(?:js|css))"/g, (m, a, src) => { const d = path.normalize(path.join(path.dirname(fp), src)); const q = d.startsWith(PUB) && loadFile(d); if (!q) return m; dl.push(d); return a + '"' + src + '?v=' + q.tag + '"'; });
+  if (en) s = toEnglish(s);
+  f.deps = dl; const out = { deps: dl.map((d) => loadFile(d).tag).join(','), data: Buffer.from(s, 'utf8') };
+  out.tag = crypto.createHash('sha1').update(out.data).digest('hex').slice(0, 12) + (en ? '-en' : '');
+  f.html = f.html || {}; f.html[key] = out; return out;
+}
+// نسخة إنجليزية من صفحة الهبوط (/en) لمحركات البحث: النصوص بتتبدّل من data-t="EN|AR"
+function toEnglish(s) {
+  s = s.replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">');
+  s = s.replace(/(data-t="([^"<>|]*)\|([^"<>]*)">)([^<]*)</g, (m, open, en, ar, inner) => (inner.trim() === ar.trim() ? open + en + '<' : m));
+  s = s.replace(/<title>[^<]*<\/title>/, '<title>Dar 55 | Party games for the whole family on TV and phone</title>');
+  s = s.replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="Dar 55: free party games for family and friends. Open the game on your TV and everyone plays with their phone. No download, up to 8 players plus an audience.">');
+  s = s.replace(/<meta property="og:title" content="[^"]*">/, '<meta property="og:title" content="Dar 55 | Party games for the whole family on TV and phone">');
+  s = s.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="Open the game on your TV and everyone plays with their phone. Free, no download.">');
+  s = s.replace('<link rel="canonical" href="https://dar55.com/">', '<link rel="canonical" href="https://dar55.com/en">');
+  s = s.replace('<meta property="og:url" content="https://dar55.com/">', '<meta property="og:url" content="https://dar55.com/en">');
+  s = s.replace('<head>', '<head>\n<script>try{if(!localStorage.getItem(\'lang55\'))localStorage.setItem(\'lang55\',\'en\')}catch(e){}window.LP_FORCE_LANG=\'en\';</script>');
+  return s;
+}
+function sendBody(req, res, code, type, body, tag, cache, extra, zip) {
+  const h = Object.assign({ 'Content-Type': type, 'Cache-Control': cache, ETag: '"' + tag + '"', Vary: 'Accept-Encoding' }, extra || {});
+  if (String(req.headers['if-none-match'] || '').includes(tag)) { res.writeHead(304, h); return res.end(); }
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (zip && body.length > 1024) {
+    const z = sendBody.z || (sendBody.z = new Map()), enc = /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
+    if (enc) {
+      const k = tag + enc; let buf = z.get(k);
+      if (!buf) { buf = enc === 'br' ? zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length } }) : zlib.gzipSync(body, { level: 9 }); z.set(k, buf); if (z.size > 400) z.delete(z.keys().next().value); }
+      h['Content-Encoding'] = enc; h['Content-Length'] = buf.length; res.writeHead(code, h); return res.end(req.method === 'HEAD' ? undefined : buf);
+    }
+  }
+  h['Content-Length'] = body.length; res.writeHead(code, h); res.end(req.method === 'HEAD' ? undefined : body);
+}
+function serveFile(req, res, fp) {
+  const f = loadFile(fp);
+  if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
+  const ext = path.extname(fp), type = MIME[ext] || 'application/octet-stream', versioned = /[?&]v=/.test(req.url || '');
+  const cache = versioned ? 'public, max-age=31536000, immutable' : /\.(mp4|jpg|jpeg|png|webp|woff2|ico)$/.test(ext) ? 'public, max-age=86400' : 'no-cache';
+  if (ext === '.html') { const h = htmlFor(fp, f, !!req._en); return sendBody(req, res, 200, type, h.data, h.tag, 'no-cache', null, true); }
+  const data = f.data, range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
+  if (range && ext === '.mp4') { // الفيديو لازم يدعم التقطيع (آيفون)
+    const size = data.length, start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], size - 1) : size - 1;
+    if (start >= size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': cache, ETag: '"' + f.tag + '"' });
+    return res.end(data.subarray(start, end + 1));
+  }
+  sendBody(req, res, 200, type, data, f.tag, cache, ext === '.mp4' ? { 'Accept-Ranges': 'bytes' } : null, ZIP_EXT.test(ext));
+}
 
 // ---------- الغرف ----------
 const wss = new WebSocketServer({ server, maxPayload: 32768 });

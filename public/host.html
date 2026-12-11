@@ -28,7 +28,6 @@ canvas{display:block;image-rendering:auto;cursor:pointer}
 <script src="gui.js"></script>
 <script src="emoji.js"></script>
 <script src="brand.js"></script>
-<script src="thumbs.js"></script>
 <script src="core.js"></script>
 <script src="floors.js"></script>
 <script src="r3d.js"></script>
@@ -41,5 +40,6 @@ canvas{display:block;image-rendering:auto;cursor:pointer}
 <script src="games6.js"></script>
 <script src="host.js"></script>
 <script src="stream.js"></script>
+<script>/* صور الألعاب الصغيرة بتتحمّل بعد ما تفتح الشاشة (أسرع أول فتحة) */addEventListener('load', () => setTimeout(() => { const s = document.createElement('script'); s.src = 'thumbs.js'; document.body.appendChild(s); }, 300));</script>
 </body>
 </html>
