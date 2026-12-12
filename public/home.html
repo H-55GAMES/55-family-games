@@ -325,5 +325,14 @@
 })();
 </script>
 <!--/LANDING-->
+<script>/* عدّاد زيارات بسيط بدون معلومات شخصية */(() => { try {
+  if (!/^https?:$/.test(location.protocol) || /claude|localhost|127\.0/.test(location.hostname) && !/[?&]evtest/.test(location.search)) return;
+  const q = new URLSearchParams(location.search), u = (q.get('utm_source') || '').toLowerCase(), r = (document.referrer || '').toLowerCase();
+  const pick = (x) => /google/.test(x) ? 'google' : /bing/.test(x) ? 'bing' : /tiktok/.test(x) ? 'tiktok' : /instagram/.test(x) ? 'instagram' : /facebook|fb\./.test(x) ? 'facebook' : /youtube|youtu\.be/.test(x) ? 'youtube' : /whatsapp|wa\.me/.test(x) ? 'whatsapp' : /telegram|t\.me/.test(x) ? 'telegram' : /twitter|x\.com|t\.co\//.test(x) ? 'x' : /snapchat/.test(x) ? 'snapchat' : /reddit/.test(x) ? 'reddit' : null;
+  const ref = (u && pick(u)) || (r ? (r.includes(location.hostname) ? 'internal' : pick(r) || 'other') : 'direct');
+  const ua = navigator.userAgent, dev = /smart-?tv|tizen|web0s|webos|netcast|aft[a-z]|crkey|bravia|hbbtv|roku/i.test(ua) ? 'tv' : /ipad|tablet/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop';
+  const body = JSON.stringify({ e: 'visit', ref, dev, lang: document.documentElement.lang === 'en' || (typeof L !== 'undefined' && L === 'en') ? 'en' : 'ar' });
+  if (!sessionStorage.getItem('v55')) { sessionStorage.setItem('v55', '1'); navigator.sendBeacon ? navigator.sendBeacon('/api/ev', body) : fetch('/api/ev', { method: 'POST', body, keepalive: true }); }
+} catch (e) {} })();</script>
 </body>
 </html>

@@ -47,6 +47,98 @@ function handleSuggest(req, res) {
     reply(200, { ok: true });
   });
 }
+
+// ---------- إحصائيات اللعب (بدون أي معلومات شخصية) ----------
+// بتنحفظ بملف، ونسخة احتياطية على تيليغرام (لأن سيرفر Render المجاني بيمسح الملفات لما ينام أو ينعاد تشغيله)
+const STATS_FILE = path.join(__dirname, 'stats.json');
+let stBk = { ok: false, at: null }, stRestored = false;
+let ST = { v: 1, since: null, days: {} }, stDirty = false, stBackupAt = 0, stSalt = crypto.randomBytes(8).toString('hex');
+const uniqToday = { day: '', set: new Set() }, evRate = new Map();
+const dayKey = (t = Date.now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10); // توقيت إسطنبول
+function stDay() { const k = dayKey(); if (!ST.since) ST.since = k; return ST.days[k] || (ST.days[k] = { visits: 0, uniq: 0, refs: {}, dev: {}, lang: {}, rooms: 0, players: 0, viewers: 0, parties: 0, starts: 0, finishes: 0, quits: 0, minutes: 0, peak: 0, games: {} }); }
+const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+function stPrune() { const ks = Object.keys(ST.days).sort(); while (ks.length > 120) delete ST.days[ks.shift()]; }
+function stLoadFile() { try { const j = JSON.parse(fs.readFileSync(STATS_FILE, 'utf8')); if (j && j.days) { ST = j; return true; } } catch {} return false; }
+function stSave() { if (!stDirty) return; stDirty = false; stPrune(); try { fs.writeFileSync(STATS_FILE, JSON.stringify(ST)); } catch {} }
+function liveNow() { let r = 0, pl = 0; for (const room of rooms.values()) if (room.host) { r++; pl += room.players.size; } return { rooms: r, players: pl }; }
+function stRoomOpened() { stDay().rooms++; stDirty = true; }
+function stPeak() { const d = stDay(); d.peak = Math.max(d.peak, liveNow().rooms); }
+function stPlayerJoined() { stDay().players++; stDirty = true; }
+function stViewerJoined() { stDay().viewers++; stDirty = true; }
+const DEV_OK = /^(mobile|desktop|tv|tablet)$/, REF_OK = /^(direct|google|bing|tiktok|instagram|facebook|youtube|whatsapp|telegram|x|snapchat|reddit|other|internal)$/;
+function handleEv(req, res) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(), now = Date.now();
+  const hits = (evRate.get(ip) || []).filter((t) => now - t < 3600e3); res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end();
+  if (hits.length > 400) return; hits.push(now); evRate.set(ip, hits); if (evRate.size > 5000) evRate.clear();
+  let body = ''; req.on('data', (c) => { body += c; if (body.length > 2000) req.destroy(); });
+  req.on('end', () => {
+    let e; try { e = JSON.parse(body); } catch { return; } if (!e || typeof e.e !== 'string') return;
+    const d = stDay(), gid = /^[a-z0-9]{2,14}$/.test(String(e.g || '')) ? e.g : null, num = (v, mx) => Math.max(0, Math.min(mx, Number(v) || 0));
+    const G = (id) => { if (!d.games[id] && Object.keys(d.games).length > 150) return null; return d.games[id] || (d.games[id] = { s: 0, f: 0, q: 0, m: 0, p: 0 }); };
+    if (e.e === 'visit') {
+      d.visits++; inc(d.refs, REF_OK.test(e.ref) ? e.ref : 'other'); inc(d.dev, DEV_OK.test(e.dev) ? e.dev : 'desktop'); inc(d.lang, e.lang === 'en' ? 'en' : 'ar');
+      const k = dayKey(); if (uniqToday.day !== k) { uniqToday.day = k; uniqToday.set = new Set(); }
+      uniqToday.set.add(crypto.createHash('sha1').update(stSalt + k + ip + String(req.headers['user-agent'] || '')).digest('base64').slice(0, 12)); d.uniq = uniqToday.set.size;
+    } else if (e.e === 'party') { d.parties++; }
+    else if (e.e === 'gs' && gid) { const g = G(gid); if (g) { g.s++; g.p += num(e.n, 8); } d.starts++; }
+    else if (e.e === 'ge' && gid) { const g = G(gid), m = num(e.s, 1800) / 60; if (g) { g.f++; g.m += m; } d.finishes++; d.minutes += m; }
+    else if (e.e === 'gq' && gid) { const g = G(gid), m = num(e.s, 1800) / 60; if (g) { g.q++; g.m += m; } d.quits++; d.minutes += m; }
+    else return;
+    stDirty = true;
+  });
+}
+// ----- نسخة احتياطية على تيليغرام: ملف stats.json مثبّت بالمحادثة -----
+function tgUploadDoc(name, buf, caption) {
+  return new Promise((resolve) => {
+    const tok = process.env.TELEGRAM_TOKEN; if (!tok || !tgChat) return resolve(null);
+    const B = '----dar55' + crypto.randomBytes(6).toString('hex'), parts = [];
+    const field = (k, v) => parts.push(Buffer.from(`--${B}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`));
+    field('chat_id', tgChat); field('caption', caption); field('disable_notification', 'true');
+    parts.push(Buffer.from(`--${B}\r\nContent-Disposition: form-data; name="document"; filename="${name}"\r\nContent-Type: application/json\r\n\r\n`), buf, Buffer.from(`\r\n--${B}--\r\n`));
+    const data = Buffer.concat(parts);
+    const rq = https.request({ hostname: 'api.telegram.org', path: `/bot${tok}/sendDocument`, method: 'POST', headers: { 'Content-Type': 'multipart/form-data; boundary=' + B, 'Content-Length': data.length }, timeout: 15000 }, (r) => { let t = ''; r.on('data', (c) => (t += c)); r.on('end', () => { try { resolve(JSON.parse(t)); } catch { resolve(null); } }); });
+    rq.on('error', () => resolve(null)); rq.on('timeout', () => { rq.destroy(); resolve(null); }); rq.end(data);
+  });
+}
+async function stBackup(force) {
+  if (!process.env.TELEGRAM_TOKEN || (!force && Date.now() - stBackupAt < 3 * 3600e3)) return; stBackupAt = Date.now();
+  if (!tgChat) { const u = await tgCall('getUpdates', {}); const m = u && u.ok && u.result.reverse().find((x) => x.message && x.message.chat); if (m) tgChat = String(m.message.chat.id); } if (!tgChat) return;
+  stPrune(); const r = await tgUploadDoc('dar55-stats.json', Buffer.from(JSON.stringify(ST)), '📊 نسخة احتياطية للإحصائيات (لا تحذفها)');
+  stBk = { ok: !!(r && r.ok), at: new Date().toISOString() };
+  if (r && r.ok) { const mid = r.result.message_id; const old = ST.backupMsg; ST.backupMsg = mid; stDirty = true;
+    await tgCall('pinChatMessage', { chat_id: tgChat, message_id: mid, disable_notification: true }); if (old && old !== mid) tgCall('deleteMessage', { chat_id: tgChat, message_id: old }); }
+}
+function httpsGet(host, p) { return new Promise((resolve) => { https.get({ hostname: host, path: p, timeout: 15000 }, (r) => { const b = []; r.on('data', (c) => b.push(c)); r.on('end', () => resolve(Buffer.concat(b))); }).on('error', () => resolve(null)); }); }
+async function stRestore() {
+  if (stLoadFile() || !process.env.TELEGRAM_TOKEN) return;
+  try {
+    if (!tgChat) { const u = await tgCall('getUpdates', {}); const m = u && u.ok && u.result.reverse().find((x) => x.message && x.message.chat); if (m) tgChat = String(m.message.chat.id); }
+    if (!tgChat) return; const c = await tgCall('getChat', { chat_id: tgChat }); const doc = c && c.ok && c.result.pinned_message && c.result.pinned_message.document; if (!doc) return;
+    const f = await tgCall('getFile', { file_id: doc.file_id }); if (!f || !f.ok) return;
+    const buf = await httpsGet('api.telegram.org', `/file/bot${process.env.TELEGRAM_TOKEN}/${f.result.file_path}`); const j = buf && JSON.parse(buf.toString('utf8'));
+    if (j && j.days) { // ندمج مع أي شي انسجّل من وقت التشغيل
+      const cur = ST; ST = j; for (const [k, d] of Object.entries(cur.days)) { const t = ST.days[k]; if (!t) { ST.days[k] = d; continue; } for (const f2 of ['visits', 'rooms', 'players', 'viewers', 'parties', 'starts', 'finishes', 'quits', 'minutes']) t[f2] = (t[f2] || 0) + (d[f2] || 0); t.peak = Math.max(t.peak || 0, d.peak || 0); t.uniq = Math.max(t.uniq || 0, d.uniq || 0);
+        for (const o of ['refs', 'dev', 'lang']) for (const [a, b] of Object.entries(d[o] || {})) inc(t[o] = t[o] || {}, a, b); for (const [g, v] of Object.entries(d.games || {})) { const x = (t.games = t.games || {})[g] || (t.games[g] = { s: 0, f: 0, q: 0, m: 0, p: 0 }); for (const kk of ['s', 'f', 'q', 'm', 'p']) x[kk] += v[kk] || 0; } }
+      stDirty = true; stSave(); stRestored = true; console.log('[stats] restored from telegram'); }
+  } catch (e) { console.log('[stats] restore failed', e && e.message); }
+}
+// ملخص يومي على تيليغرام (بعد نص الليل بتوقيت إسطنبول)
+function stDigest(k) {
+  const d = ST.days[k]; if (!d) return; const top = Object.entries(d.games || {}).sort((a, b) => b[1].s - a[1].s).slice(0, 5).map(([g, v], i) => `${i + 1}. ${g} — ${v.s}`).join('\n') || '—';
+  const refs = Object.entries(d.refs || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([r, n]) => `${r}: ${n}`).join('، ') || '—';
+  tgSend(`📊 دار 55 — ملخص ${k}\n\n👀 زيارات الصفحة: ${d.visits} (أشخاص مختلفين: ${d.uniq})\n📺 غرف انفتحت: ${d.rooms}\n📱 لاعبين دخلوا: ${d.players}\n🎉 سهرات: ${d.parties}\n🎮 ألعاب انلعبت: ${d.starts} (كمّلوها: ${d.finishes})\n⏱️ دقايق لعب: ${Math.round(d.minutes)}\n\n🏆 أكتر الألعاب:\n${top}\n\n🔗 من وين إجوا: ${refs}`).catch(() => {});
+}
+let stLastDay = dayKey();
+setInterval(() => { stSave(); const k = dayKey(); if (k !== stLastDay) { stDigest(stLastDay); stLastDay = k; stBackup(true); } else if (stDirty || Date.now() - stBackupAt > 3 * 3600e3) stBackup(false); }, 60e3).unref();
+let stExiting = false; for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { if (stExiting) return; stExiting = true; stDirty = true; stSave(); try { await Promise.race([stBackup(true), new Promise((r) => setTimeout(r, 8000))]); } catch {} process.exit(0); });
+stRestore();
+// لوحة الإحصائيات: /stats?key=ADMIN_KEY
+function statsPage(req, res) {
+  const key = (String(req.url).match(/[?&]key=([^&]+)/) || [])[1];
+  if (!process.env.ADMIN_KEY || decodeURIComponent(key || '') !== process.env.ADMIN_KEY) { res.writeHead(403); return res.end('forbidden'); }
+  if (/^\/stats\.json/.test(req.url)) { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ st: ST, live: liveNow(), today: dayKey(), backup: { tg: !!process.env.TELEGRAM_TOKEN, chat: tgChat, chatEnv: !!process.env.TELEGRAM_CHAT, last: stBk, restored: stRestored } })); }
+  serveFile(req, res, path.join(PUB, 'stats.html'));
+}
 function adminPage(req, res) {
   const key = (String(req.url).match(/[?&]key=([^&]+)/) || [])[1];
   if (!process.env.ADMIN_KEY || key !== process.env.ADMIN_KEY) { res.writeHead(403); return res.end('forbidden'); }
@@ -84,6 +176,10 @@ const server = http.createServer((req, res) => {
   const isTV = TV_UA.test(String(req.headers['user-agent'] || '')) && !/[?&]home\b/.test(req.url || '');
   if (url === '/api/suggest' && req.method === 'POST') return handleSuggest(req, res);
   if (url === '/admin/suggestions') return adminPage(req, res);
+  if (url === '/api/ev' && req.method === 'POST') return handleEv(req, res);
+  if (url === '/stats' || url === '/stats.json') return statsPage(req, res);
+  if (url === '/stats.html') { res.writeHead(404); return res.end(); }
+  if (process.env.GSC_FILE && url === '/' + process.env.GSC_FILE) { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('google-site-verification: ' + process.env.GSC_FILE); }
   if (url === '/suggest' || url === '/suggest/') url = '/suggest.html';
   if (url === '/' || url === '') url = isTV ? '/host.html' : '/home.html';
   else if (url === '/tv' || url === '/tv/' || url === '/host') url = '/host.html';
@@ -112,6 +208,7 @@ function htmlFor(fp, f, en) {
   let s = f.data.toString('utf8'); const dl = [];
   s = s.replace(/(<script[^>]+src=|<link[^>]+href=)"([^"?#:]+\.(?:js|css))"/g, (m, a, src) => { const d = path.normalize(path.join(path.dirname(fp), src)); const q = d.startsWith(PUB) && loadFile(d); if (!q) return m; dl.push(d); return a + '"' + src + '?v=' + q.tag + '"'; });
   if (en) s = toEnglish(s);
+  if (process.env.GSC_META && /home\.html$/.test(fp)) s = s.replace('<head>', '<head>\n<meta name="google-site-verification" content="' + String(process.env.GSC_META).replace(/[^A-Za-z0-9_-]/g, '') + '">');
   f.deps = dl; const out = { deps: dl.map((d) => loadFile(d).tag).join(','), data: Buffer.from(s, 'utf8') };
   out.tag = crypto.createHash('sha1').update(out.data).digest('hex').slice(0, 12) + (en ? '-en' : '');
   f.html = f.html || {}; f.html[key] = out; return out;
@@ -195,9 +292,9 @@ wss.on('connection', (ws, req) => {
         clearTimeout(room.timer); room.timer = null;
       } else {
         room = { code: newCode(), key: newKey(), host: null, players: new Map(), names: new Map(), viewers: new Map(), timer: null };
-        rooms.set(room.code, room);
+        rooms.set(room.code, room); stRoomOpened();
       }
-      room.host = ws; ws.role = 'host'; ws.room = room;
+      room.host = ws; ws.role = 'host'; ws.room = room; stPeak();
       send(ws, { t: 'room', code: room.code, key: room.key, base: baseURL(req), ice: ICE });
       for (const [pid] of room.players) send(ws, { t: 'pjoin', pid, name: room.names.get(pid) });
       for (const p of room.players.values()) send(p, { t: 'hostback' });
@@ -211,7 +308,7 @@ wss.on('connection', (ws, req) => {
       if (!room) return send(ws, { t: 'err', e: 'noroom' });
       if (room.viewers.size >= 8) return send(ws, { t: 'err', e: 'full' });
       const vid = 'v' + Math.random().toString(36).slice(2, 9);
-      room.viewers.set(vid, ws); ws.role = 'viewer'; ws.room = room; ws.vid = vid;
+      room.viewers.set(vid, ws); ws.role = 'viewer'; ws.room = room; ws.vid = vid; stViewerJoined();
       send(ws, { t: 'watching', code: room.code, vid, ice: ICE, base: baseURL(req) });
       if (room.host) send(room.host, { t: 'vjoin', vid }); else send(ws, { t: 'hostwait' });
       return;
@@ -224,7 +321,7 @@ wss.on('connection', (ws, req) => {
       const pid = String(m.pid || '').slice(0, 40);
       if (!pid) return;
       const name = String(m.name || '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'لاعب';
-      const old = room.players.get(pid);
+      const old = room.players.get(pid); if (!room.names.has(pid)) stPlayerJoined();
       if (old && old !== ws) { old.replaced = true; try { old.close(); } catch {} }
       room.players.set(pid, ws); room.names.set(pid, name);
       ws.role = 'player'; ws.room = room; ws.pid = pid;

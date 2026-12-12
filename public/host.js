@@ -254,8 +254,12 @@ const ORD = [TR('الأول'), TR('الثاني'), TR('الثالث'), TR('ال�
 const CTRL_TXT = { stick: TR('عصا تحكم + زر'), tap: TR('زر كبير'), lr: TR('زرّين: يمين ويسار'), choice: TR('أزرار ملونة'), draw: TR('لوحة رسم أو إيموجي'), write: TR('كتابة من الجوال') };
 function setPhase(ph) { if (WIPE_PH.includes(ph) && ph !== phase) trans = 0.5; phase = ph; pt = 0; if (typeof audience !== 'undefined' && audience.size) setTimeout(audUIAll, 0); }
 
+// إحصائيات: شو عم ينلعب (بدون أسماء ولا معلومات شخصية)
+function ev(e, d) { try { if (typeof TEST_BUILD !== 'undefined' || !/^https?:$/.test(location.protocol) || /claude/.test(location.hostname)) return; const b = JSON.stringify(Object.assign({ e }, d || {})); navigator.sendBeacon ? navigator.sendBeacon('/api/ev', b) : fetch('/api/ev', { method: 'POST', body: b, keepalive: true }); } catch (x) {} }
+function evGameEnd(kind) { if (!party || !party.game || !party.gT) return; ev(kind, { g: party.game.id, s: Math.round((Date.now() - party.gT) / 1000) }); party.gT = 0; }
 function startParty(list) {
   if (!humans().length || !list.length) return;
+  ev('party', { n: humans().length, k: list.length });
   for (const p of players.values()) { p.score = 0; p.prev = 0; p.prevRank = 0; }
   teamSc[0] = teamSc[1] = teamPrev[0] = teamPrev[1] = 0; ensureTeams();
   party = { rounds: list.length, i: 0, list, game: null, ps: [], res: [] };
@@ -264,7 +268,7 @@ function startParty(list) {
 function startGame() {
   const g = GAMES[party.list[party.i]];
   flyers.length = 0; parts.length = 0; fxs.length = 0;
-  party.game = g; party.ps = online(); party.hyped = false; slowT = 0; ensureTeams(); party.mr = 1; party.mrSc = null;
+  party.game = g; party.ps = online(); party.hyped = false; party.gT = Date.now(); ev('gs', { g: g.id, n: online().length }); slowT = 0; ensureTeams(); party.mr = 1; party.mrSc = null;
   for (const p of party.ps) { p.in = { x: 0, y: 0, a: 0 }; p.ai = {}; }
   g.over = false; g.ranking = null; g.init(party.ps);
   setPhase('intro');
@@ -299,7 +303,7 @@ function mrNext() {
   party.mr = 1; party.mrSc = null; return false;
 }
 function finishGame() {
-  musicStop();
+  musicStop(); evGameEnd('ge');
   const g = party.game; const rk = g.ranking || [];
   const res = [];
   [...players.values()].sort((a, b) => b.score - a.score).forEach((p, i) => (p.prevRank = i));
@@ -392,7 +396,7 @@ function toFinal() {
   setPhase('final');
 }
 function toLobby() {
-  musicStop();
+  musicStop(); evGameEnd('gq');
   for (const [pid, p] of players) if (!p.online) { delete AVT[p.color]; players.delete(pid); }
   for (const p of players.values()) { p.score = 0; p.prev = 0; }
   hold = false; showJoin = false; party = null; for (const p of players.values()) p.ready = false; setPhase('lobby'); lobbyUIAll();

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>📊 إحصائيات دار 55</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",system-ui,sans-serif;background:#f3f1fb;color:#24234a}
+  header{background:linear-gradient(120deg,#1d1450,#4a2fa8);color:#fff;padding:22px 20px 56px}
+  header h1{margin:0;font-size:24px}
+  header small{opacity:.75}
+  .live{display:inline-flex;gap:8px;align-items:center;margin-top:10px;background:rgba(255,255,255,.14);padding:6px 12px;border-radius:999px;font-weight:700;font-size:14px}
+  .live i{width:9px;height:9px;border-radius:50%;background:#3ee08f;box-shadow:0 0 0 4px rgba(62,224,143,.25)}
+  main{max-width:1100px;margin:-40px auto 40px;padding:0 14px}
+  .tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs button{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;background:#fff;color:#4a2fa8;cursor:pointer;box-shadow:0 2px 8px rgba(40,20,90,.08)}
+  .tabs button.on{background:#ffd23f;color:#3b2200}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 4px 16px rgba(40,20,90,.07)}
+  .card b{display:block;font-size:28px;color:#24234a;line-height:1.2}
+  .card span{font-size:13px;color:#6b6a8f;font-weight:600}
+  .card em{font-style:normal;font-size:12px;font-weight:700}
+  .up{color:#16a34a}.down{color:#dc2626}
+  .panel{background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 4px 16px rgba(40,20,90,.07);margin-bottom:16px}
+  .panel h2{margin:0 0 12px;font-size:17px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:760px){.grid2{grid-template-columns:1fr}}
+  .bars{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:10px;direction:ltr}
+  .bars div{flex:1;background:linear-gradient(#7c5cff,#4a2fa8);border-radius:5px 5px 0 0;position:relative;min-height:2px}
+  .bars div:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#24234a;color:#fff;font-size:11px;padding:3px 7px;border-radius:6px;white-space:nowrap;margin-bottom:4px}
+  .bars div.today{background:linear-gradient(#ffd23f,#f39a12)}
+  .xl{display:flex;justify-content:space-between;direction:ltr;font-size:11px;color:#8a89a8;margin-top:4px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:start;color:#6b6a8f;font-weight:700;font-size:12px;padding:6px 8px;border-bottom:2px solid #eee}
+  td{padding:7px 8px;border-bottom:1px solid #f1f0f7}
+  td.n{font-variant-numeric:tabular-nums;font-weight:700}
+  .bar{height:8px;border-radius:4px;background:#ece9fb;overflow:hidden;min-width:60px}
+  .bar i{display:block;height:100%;background:#7c5cff}
+  .bar.g i{background:#22c55e}.bar.r i{background:#ef4444}
+  .list div{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+  .list div span{width:90px;font-weight:700}
+  .list div .bar{flex:1}
+  .list div b{width:44px;text-align:end;font-variant-numeric:tabular-nums}
+  .muted{color:#8a89a8;font-size:13px}
+  .err{background:#fee2e2;color:#991b1b;padding:14px;border-radius:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 إحصائيات دار 55</h1>
+  <small id="since"></small>
+  <div><span class="live"><i></i><span id="live">…</span></span> <span class="live" id="bk" style="background:rgba(255,255,255,.1)"></span></div>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="cards" id="cards"></div>
+  <div class="panel"><h2 id="chartT">📈 الزيارات والغرف كل يوم</h2><div class="bars" id="bars"></div><div class="xl" id="xl"></div></div>
+  <div class="panel"><h2>🎮 الألعاب</h2><div class="muted" style="margin-bottom:8px">«كمّلوها» يعني لعبوها للآخر. إذا النسبة قليلة، يعني الناس عم تطلع من اللعبة بنصها.</div><table id="games"></table></div>
+  <div class="grid2">
+    <div class="panel"><h2>🔗 من وين إجوا الزوار</h2><div class="list" id="refs"></div></div>
+    <div class="panel"><h2>📱 الأجهزة واللغة</h2><div class="list" id="dev"></div><div class="list" id="lang" style="margin-top:14px"></div></div>
+  </div>
+</main>
+<script src="lang.js"></script>
+<script>LANG = 'ar';</script>
+<script src="meta.js"></script>
+<script>
+const KEY = new URLSearchParams(location.search).get('key') || '';
+const GN = { sumo: 'سومو', meteor: 'النيازك', bumper: 'الصدّامات', potato: 'البطاطا الحامية', floor: 'الأرض', snake: 'الأفعى', monster: 'الوحش', highway: 'الطريق السريع', arrows: 'الأسهم', balance: 'التوازن', bombs: 'القنابل', frogs: 'الضفادع', rope: 'الحبل', dino: 'الديناصور', race: 'السباق', maze: 'المتاهة', park: 'الحديقة', koth: 'ملك التلة', noodle: 'النودلز', bowling: 'البولينغ', spin: 'الدويرة', dodge: 'اهرب من الطابة', tanks: 'الدبابات', knot: 'العقدة', redlight: 'ضو أحمر', bridge: 'الجسر الزجاجي', lumber: 'الحطّاب', lava: 'الحمم', snowball: 'حرب التلج', chute: 'المظلات', laser: 'الليزر', stop10: 'وقّف عالـ10', cops: 'شرطة وحرامية', soccer: 'كرة القدم', chicken: 'الدجاجة', hide: 'الغميضة', paint: 'الرسم', golf: 'الغولف', balloons: 'البالونات' };
+const RN = { direct: 'مباشر', google: 'جوجل', bing: 'Bing', tiktok: 'تيك توك', instagram: 'إنستغرام', facebook: 'فيسبوك', youtube: 'يوتيوب', whatsapp: 'واتساب', telegram: 'تيليغرام', x: 'X', snapchat: 'سناب', reddit: 'Reddit', other: 'غيرهم', internal: 'من الموقع' };
+const DN = { mobile: '📱 جوال', desktop: '💻 كمبيوتر', tv: '📺 تلفزيون', tablet: '📟 تابلت' };
+let DATA = null, RANGE = 1;
+const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('en');
+function sumDays(keys) { const o = { visits: 0, uniq: 0, rooms: 0, players: 0, viewers: 0, parties: 0, starts: 0, finishes: 0, quits: 0, minutes: 0, peak: 0, refs: {}, dev: {}, lang: {}, games: {} };
+  for (const k of keys) { const d = DATA.st.days[k]; if (!d) continue; for (const f of ['visits', 'uniq', 'rooms', 'players', 'viewers', 'parties', 'starts', 'finishes', 'quits', 'minutes']) o[f] += d[f] || 0; o.peak = Math.max(o.peak, d.peak || 0);
+    for (const t of ['refs', 'dev', 'lang']) for (const [a, b] of Object.entries(d[t] || {})) o[t][a] = (o[t][a] || 0) + b;
+    for (const [g, v] of Object.entries(d.games || {})) { const x = o.games[g] || (o.games[g] = { s: 0, f: 0, q: 0, m: 0, p: 0 }); for (const kk in x) x[kk] += v[kk] || 0; } } return o; }
+function daysBack(n, from) { const out = [], t = new Date(from + 'T12:00:00Z'); for (let i = n - 1; i >= 0; i--) out.push(new Date(t.getTime() - i * 864e5).toISOString().slice(0, 10)); return out; }
+function list(el, obj, names) { const tot = Object.values(obj).reduce((a, b) => a + b, 0) || 1, rows = Object.entries(obj).sort((a, b) => b[1] - a[1]);
+  el.innerHTML = rows.length ? rows.map(([k, v]) => `<div><span>${names[k] || k}</span><div class="bar"><i style="width:${(v / tot * 100).toFixed(0)}%"></i></div><b>${v}</b></div>`).join('') : '<div class="muted">لسا ما في بيانات</div>'; }
+function render() {
+  const today = DATA.today, keys = daysBack(RANGE, today), prev = daysBack(RANGE * 2, today).slice(0, RANGE), S = sumDays(keys), P = sumDays(prev);
+  const delta = (a, b) => (b ? `<em class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}%</em>` : '');
+  const C = [['👀 زيارات الصفحة', S.visits, P.visits], ['🧑 أشخاص مختلفين', S.uniq, P.uniq], ['📺 غرف انفتحت', S.rooms, P.rooms], ['📱 لاعبين دخلوا', S.players, P.players], ['🎉 سهرات بلّشت', S.parties, P.parties], ['🎮 ألعاب انلعبت', S.starts, P.starts], ['⏱️ دقايق لعب', S.minutes, P.minutes], ['👥 لاعبين بالغرفة (معدّل)', S.rooms ? S.players / S.rooms : 0, P.rooms ? P.players / P.rooms : 0]];
+  document.getElementById('cards').innerHTML = C.map(([t, v, p]) => `<div class="card"><span>${t}</span><b>${fmt(v)}</b>${RANGE > 1 || p ? delta(v, p) : ''}</div>`).join('');
+  const days = daysBack(30, today), vals = days.map((k) => (DATA.st.days[k] || {}).visits || 0), rms = days.map((k) => (DATA.st.days[k] || {}).rooms || 0), mx = Math.max(1, ...vals, ...rms);
+  document.getElementById('bars').innerHTML = days.map((k, i) => `<div class="${k === today ? 'today' : ''}" style="height:${Math.max(1, vals[i] / mx * 100)}%" data-t="${k}: ${vals[i]} زيارة • ${rms[i]} غرفة"></div>`).join('');
+  document.getElementById('xl').innerHTML = `<span>${days[0].slice(5)}</span><span>${days[15].slice(5)}</span><span>${TR_TODAY}</span>`;
+  const G = Object.entries(S.games).sort((a, b) => b[1].s - a[1].s), gm = Math.max(1, ...G.map(([, v]) => v.s));
+  document.getElementById('games').innerHTML = '<tr><th>#</th><th>اللعبة</th><th>مرّات</th><th></th><th>كمّلوها</th><th>معدّل اللاعبين</th><th>دقايق</th></tr>' + (G.length ? G.map(([g, v], i) => { const fr = v.s ? v.f / v.s : 0;
+    return `<tr><td class="n">${i + 1}</td><td><b>${gname(g)}</b></td><td class="n">${v.s}</td><td style="width:22%"><div class="bar"><i style="width:${v.s / gm * 100}%"></i></div></td><td><div class="bar ${fr >= 0.7 ? 'g' : fr < 0.4 ? 'r' : ''}" title="${Math.round(fr * 100)}%"><i style="width:${fr * 100}%"></i></div><span class="muted">${Math.round(fr * 100)}%</span></td><td class="n">${v.s ? fmt(v.p / v.s) : '—'}</td><td class="n">${fmt(v.m)}</td></tr>`; }).join('') : '<tr><td colspan="7" class="muted">لسا ما حدا لعب بهالفترة</td></tr>');
+  list(document.getElementById('refs'), S.refs, RN); list(document.getElementById('dev'), S.dev, DN); list(document.getElementById('lang'), S.lang, { ar: '🇸🇦 عربي', en: '🇬🇧 English' });
+}
+const TR_TODAY = 'اليوم';
+function gname(g) { try { const m = GAME_META.find((x) => x.id === g); if (m) return m.emoji + ' ' + m.title; } catch (e) {} return GN[g] || g; }
+function tabs() { const T = [[1, 'اليوم'], [7, 'آخر 7 أيام'], [30, 'آخر 30 يوم'], [120, 'كل شي']];
+  document.getElementById('tabs').innerHTML = T.map(([n, t]) => `<button class="${n === RANGE ? 'on' : ''}" data-n="${n}">${t}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { RANGE = +b.dataset.n; tabs(); render(); })); }
+async function load() {
+  try { const r = await fetch('/stats.json?key=' + encodeURIComponent(KEY), { cache: 'no-store' }); if (!r.ok) throw 0; DATA = await r.json(); }
+  catch { document.querySelector('main').innerHTML = '<div class="err">ما في صلاحية. لازم تفتح الصفحة بالرابط اللي فيه المفتاح.</div>'; return; }
+  document.getElementById('live').textContent = `هلّق: ${DATA.live.rooms} غرفة شغّالة • ${DATA.live.players} لاعب`;
+  document.getElementById('since').textContent = DATA.st.since ? 'من ' + DATA.st.since : '';
+  const B = DATA.backup || {}; document.getElementById('bk').textContent = !B.tg ? '⚠️ تيليغرام مش مربوط: الأرقام بتنمسح لما السيرفر ينام' : !B.chat ? '⚠️ ابعت أي رسالة للبوت على تيليغرام لتشتغل النسخة الاحتياطية' : (B.last && B.last.ok ? '💾 نسخة احتياطية: ' + B.last.at.slice(11, 16) : '💾 النسخة الاحتياطية جاهزة') + (B.chatEnv ? '' : ' • TELEGRAM_CHAT=' + B.chat);
+  tabs(); render();
+}
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>
