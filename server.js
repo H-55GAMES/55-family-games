@@ -76,7 +76,7 @@ function handleEv(req, res) {
     const d = stDay(), gid = /^[a-z0-9]{2,14}$/.test(String(e.g || '')) ? e.g : null, num = (v, mx) => Math.max(0, Math.min(mx, Number(v) || 0));
     const G = (id) => { if (!d.games[id] && Object.keys(d.games).length > 150) return null; return d.games[id] || (d.games[id] = { s: 0, f: 0, q: 0, m: 0, p: 0 }); };
     if (e.e === 'visit') {
-      d.visits++; inc(d.refs, REF_OK.test(e.ref) ? e.ref : 'other'); inc(d.dev, DEV_OK.test(e.dev) ? e.dev : 'desktop'); inc(d.lang, e.lang === 'en' ? 'en' : 'ar');
+      d.visits++; inc(d.refs, REF_OK.test(e.ref) ? e.ref : 'other'); inc(d.dev, DEV_OK.test(e.dev) ? e.dev : 'desktop'); inc(d.lang, e.lang === 'en' || e.lang === 'tr' ? e.lang : 'ar');
       const k = dayKey(); if (uniqToday.day !== k) { uniqToday.day = k; uniqToday.set = new Set(); }
       uniqToday.set.add(crypto.createHash('sha1').update(stSalt + k + ip + String(req.headers['user-agent'] || '')).digest('base64').slice(0, 12)); d.uniq = uniqToday.set.size;
     } else if (e.e === 'party') { d.parties++; }
@@ -185,7 +185,8 @@ const server = http.createServer((req, res) => {
   else if (url === '/tv' || url === '/tv/' || url === '/host') url = '/host.html';
   else if (url === '/play' || url === '/play/' || url === '/p') url = '/play.html';
   else if (url === '/watch' || url === '/watch/' || url === '/w' || url === '/w/') url = '/watch.html';
-  if (url === '/en' || url === '/en/') url = '/home.html', req._en = true;
+  if (url === '/en' || url === '/en/') url = '/home.html', req._en = 'en';
+  if (url === '/tr' || url === '/tr/') url = '/home.html', req._en = 'tr';
   if (url === '/privacy' || url === '/privacy/') url = '/privacy.html';
   const fp = path.normalize(path.join(PUB, url));
   if (!fp.startsWith(PUB)) { res.writeHead(403); return res.end(); }
@@ -202,28 +203,34 @@ function loadFile(fp) {
 }
 // صفحات HTML: منزيد ?v=بصمة الملف على كل سكربت/ستايل محلي، فالمتصفح بيحفظهم سنة وبيجيب الجديد بس لما يتغيّروا
 function htmlFor(fp, f, en) {
-  const key = en ? 'en' : 'ar';
+  if (en === true) en = 'en';
+  const key = en || 'ar';
   const deps = (f.deps || []).map((d) => { const q = loadFile(d); return q ? q.tag : ''; }).join(',');
   if (f.html && f.html[key] && f.html[key].deps === deps) return f.html[key];
   let s = f.data.toString('utf8'); const dl = [];
   s = s.replace(/(<script[^>]+src=|<link[^>]+href=)"([^"?#:]+\.(?:js|css))"/g, (m, a, src) => { const d = path.normalize(path.join(path.dirname(fp), src)); const q = d.startsWith(PUB) && loadFile(d); if (!q) return m; dl.push(d); return a + '"' + src + '?v=' + q.tag + '"'; });
-  if (en) s = toEnglish(s);
+  if (en) s = toLang(s, en);
   if (process.env.GSC_META && /home\.html$/.test(fp)) s = s.replace('<head>', '<head>\n<meta name="google-site-verification" content="' + String(process.env.GSC_META).replace(/[^A-Za-z0-9_-]/g, '') + '">');
   f.deps = dl; const out = { deps: dl.map((d) => loadFile(d).tag).join(','), data: Buffer.from(s, 'utf8') };
-  out.tag = crypto.createHash('sha1').update(out.data).digest('hex').slice(0, 12) + (en ? '-en' : '');
+  out.tag = crypto.createHash('sha1').update(out.data).digest('hex').slice(0, 12) + (en ? '-' + en : '');
   f.html = f.html || {}; f.html[key] = out; return out;
 }
-// نسخة إنجليزية من صفحة الهبوط (/en) لمحركات البحث: النصوص بتتبدّل من data-t="EN|AR"
-function toEnglish(s) {
-  s = s.replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">');
-  s = s.replace(/(data-t="([^"<>|]*)\|([^"<>]*)">)([^<]*)</g, (m, open, en, ar, inner) => (inner.trim() === ar.trim() ? open + en + '<' : m));
-  s = s.replace(/<title>[^<]*<\/title>/, '<title>Dar 55 | Party games for the whole family on TV and phone</title>');
-  s = s.replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="Dar 55: free party games for family and friends. Open the game on your TV and everyone plays with their phone. No download, up to 8 players plus an audience.">');
-  s = s.replace(/<meta property="og:title" content="[^"]*">/, '<meta property="og:title" content="Dar 55 | Party games for the whole family on TV and phone">');
-  s = s.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="Open the game on your TV and everyone plays with their phone. Free, no download.">');
-  s = s.replace('<link rel="canonical" href="https://dar55.com/">', '<link rel="canonical" href="https://dar55.com/en">');
-  s = s.replace('<meta property="og:url" content="https://dar55.com/">', '<meta property="og:url" content="https://dar55.com/en">');
-  s = s.replace('<head>', '<head>\n<script>try{if(!localStorage.getItem(\'lang55\'))localStorage.setItem(\'lang55\',\'en\')}catch(e){}window.LP_FORCE_LANG=\'en\';</script>');
+// نسخ إنجليزية وتركية من صفحة الهبوط (/en و /tr) لمحركات البحث: النصوص بتتبدّل من data-t="EN|AR|TR"
+const LP_META = {
+  en: { title: 'Dar 55 | Party games for the whole family on TV and phone', desc: 'Dar 55: free party games for family and friends. Open the game on your TV and everyone plays with their phone. No download, up to 8 players plus an audience.', og: 'Open the game on your TV and everyone plays with their phone. Free, no download.' },
+  tr: { title: 'Dar 55 | Televizyonda ve telefonda tüm aile için parti oyunları', desc: 'Dar 55: aile ve arkadaşlar için ücretsiz parti oyunları. Oyunu televizyonda aç, herkes telefonuyla oynasın. İndirme yok, 8 oyuncuya kadar ve seyirciler.', og: 'Oyunu televizyonda aç, herkes telefonuyla oynasın. Ücretsiz, indirme yok.' },
+};
+function toLang(s, l) {
+  const M = LP_META[l]; if (!M) return s; const idx = l === 'tr' ? 2 : 0;
+  s = s.replace('<html lang="ar" dir="rtl">', '<html lang="' + l + '" dir="ltr">');
+  s = s.replace(/(data-t="([^"<>]*)">)([^<]*)</g, (m, open, all, inner) => { const p = all.split('|'); const v = p[idx] || p[0]; return inner.trim() === (p[1] || '').trim() ? open + v + '<' : m; });
+  s = s.replace(/<title>[^<]*<\/title>/, '<title>' + M.title + '</title>');
+  s = s.replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="' + M.desc + '">');
+  s = s.replace(/<meta property="og:title" content="[^"]*">/, '<meta property="og:title" content="' + M.title + '">');
+  s = s.replace(/<meta property="og:description" content="[^"]*">/, '<meta property="og:description" content="' + M.og + '">');
+  s = s.replace('<link rel="canonical" href="https://dar55.com/">', '<link rel="canonical" href="https://dar55.com/' + l + '">');
+  s = s.replace('<meta property="og:url" content="https://dar55.com/">', '<meta property="og:url" content="https://dar55.com/' + l + '">');
+  s = s.replace('<head>', '<head>\n<script>try{if(!localStorage.getItem(\'lang55\'))localStorage.setItem(\'lang55\',\'' + l + '\')}catch(e){}window.LP_FORCE_LANG=\'' + l + '\';</script>');
   return s;
 }
 function sendBody(req, res, code, type, body, tag, cache, extra, zip) {
@@ -245,7 +252,7 @@ function serveFile(req, res, fp) {
   if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
   const ext = path.extname(fp), type = MIME[ext] || 'application/octet-stream', versioned = /[?&]v=/.test(req.url || '');
   const cache = versioned ? 'public, max-age=31536000, immutable' : /\.(mp4|jpg|jpeg|png|webp|woff2|ico)$/.test(ext) ? 'public, max-age=86400' : 'no-cache';
-  if (ext === '.html') { const h = htmlFor(fp, f, !!req._en); return sendBody(req, res, 200, type, h.data, h.tag, 'no-cache', null, true); }
+  if (ext === '.html') { const h = htmlFor(fp, f, req._en || false); return sendBody(req, res, 200, type, h.data, h.tag, 'no-cache', null, true); }
   const data = f.data, range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
   if (range && ext === '.mp4') { // الفيديو لازم يدعم التقطيع (آيفون)
     const size = data.length, start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], size - 1) : size - 1;

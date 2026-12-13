@@ -45,9 +45,11 @@ function shade(hex, amt) { // amt سالب = أغمق، موجب = أفتح
 (function () {
   if (typeof FONT_DATA === 'undefined' || typeof document === 'undefined') return;
   const st = document.createElement('style');
-  st.textContent = ['arabic', 'latin'].map((sub) => [600, 800].map((w) => `@font-face{font-family:"Baloo Bhaijaan 2";font-weight:${w};font-display:swap;src:url(${FONT_DATA[sub + w]}) format("woff2");unicode-range:${sub === 'arabic' ? 'U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E' : 'U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2190-2199'}}`).join('')).join('');
+  st.textContent = ['arabic', 'latin'].map((sub) => [600, 800].map((w) => `@font-face{font-family:"Baloo Bhaijaan 2";font-weight:${w};font-display:swap;src:url(${FONT_DATA[sub + w]}) format("woff2");unicode-range:${sub === 'arabic' ? 'U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200E' : 'U+0000-00FF,U+0131,U+2000-206F,U+20AC,U+2122,U+2190-2199'}}`).join('')).join('');
+  const EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF';
+  st.textContent += [600, 800].map((w) => `@font-face{font-family:"Baloo Bhaijaan 2";font-weight:${w};font-display:swap;src:url(${FONT_DATA['latinext' + w] || 'font-latinext' + w + '.woff2'}) format("woff2");unicode-range:${EXT}}`).join(''); // ğ ş İ للتركي
   document.head.appendChild(st);
-  try { document.fonts.load('800 20px "Baloo Bhaijaan 2"'); document.fonts.load('600 20px "Baloo Bhaijaan 2"'); document.fonts.load('800 20px "Baloo Bhaijaan 2"', 'ب'); } catch (e) {}
+  try { if (typeof LANG !== 'undefined' && LANG === 'tr') loadExtFont(); document.fonts.load('800 20px "Baloo Bhaijaan 2"'); document.fonts.load('600 20px "Baloo Bhaijaan 2"'); document.fonts.load('800 20px "Baloo Bhaijaan 2"', 'ب'); } catch (e) {}
 })();
 
 // ---------- رسم ----------
@@ -58,7 +60,7 @@ const GUI = { img: null, bg: {} };
 if (USE_GUI) {
   const im = new Image(); im.onload = () => { GUI.img = im; if (typeof onGuiReady === 'function') onGuiReady(); }; im.src = IMG_GUI;
   for (const k in GUI_BG) { const b = new Image(); b.onload = () => { GUI.bg[k] = b; if (typeof onGuiReady === 'function') onGuiReady(); }; b.src = GUI_BG[k]; }
-  const st = document.createElement('style'); st.textContent = `@font-face{font-family:"Lilita One";src:url(${GUI_FONT}) format("truetype");unicode-range:U+0020-007E,U+00A0-00FF,U+2000-206F;}`; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = `@font-face{font-family:"Lilita One";src:url(${GUI_FONT}) format("truetype");unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+2000-206F;}`; document.head.appendChild(st);
   if (document.fonts && document.fonts.load) document.fonts.load('40px "Lilita One"').then(() => { if (typeof onGuiReady === 'function') onGuiReady(); }).catch(() => {});
 }
 function gOK() { return USE_GUI && GUI.img; }

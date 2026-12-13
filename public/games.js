@@ -41,7 +41,7 @@ function collide(a, b) {
   return -rv;
 }
 function knockedOut(p, title) { vibe(p, [200, 80, 200]); setUI(p, { layout: 'info', title, text: TR('استنى نهاية الجولة وشجّع الباقيين 📣'), mood: 'bad', avatar: true }); }
-function aliveText(n) { return n === 1 ? TR('باقي لاعب واحد!') : LANG === 'en' ? n + ' players left' : 'باقي ' + n + ' لاعبين'; }
+function aliveText(n) { return n === 1 ? TR('باقي لاعب واحد!') : L3('باقي ' + n + ' لاعبين', n + ' players left', n + ' oyuncu kaldı'); }
 
 // ============ 1) حلبة الدفع ============
 const Sumo = {

@@ -91,7 +91,7 @@ function render() {
   const G = Object.entries(S.games).sort((a, b) => b[1].s - a[1].s), gm = Math.max(1, ...G.map(([, v]) => v.s));
   document.getElementById('games').innerHTML = '<tr><th>#</th><th>اللعبة</th><th>مرّات</th><th></th><th>كمّلوها</th><th>معدّل اللاعبين</th><th>دقايق</th></tr>' + (G.length ? G.map(([g, v], i) => { const fr = v.s ? v.f / v.s : 0;
     return `<tr><td class="n">${i + 1}</td><td><b>${gname(g)}</b></td><td class="n">${v.s}</td><td style="width:22%"><div class="bar"><i style="width:${v.s / gm * 100}%"></i></div></td><td><div class="bar ${fr >= 0.7 ? 'g' : fr < 0.4 ? 'r' : ''}" title="${Math.round(fr * 100)}%"><i style="width:${fr * 100}%"></i></div><span class="muted">${Math.round(fr * 100)}%</span></td><td class="n">${v.s ? fmt(v.p / v.s) : '—'}</td><td class="n">${fmt(v.m)}</td></tr>`; }).join('') : '<tr><td colspan="7" class="muted">لسا ما حدا لعب بهالفترة</td></tr>');
-  list(document.getElementById('refs'), S.refs, RN); list(document.getElementById('dev'), S.dev, DN); list(document.getElementById('lang'), S.lang, { ar: '🇸🇦 عربي', en: '🇬🇧 English' });
+  list(document.getElementById('refs'), S.refs, RN); list(document.getElementById('dev'), S.dev, DN); list(document.getElementById('lang'), S.lang, { ar: '🇸🇦 عربي', en: '🇬🇧 English', tr: '🇹🇷 Türkçe' });
 }
 const TR_TODAY = 'اليوم';
 function gname(g) { try { const m = GAME_META.find((x) => x.id === g); if (m) return m.emoji + ' ' + m.title; } catch (e) {} return GN[g] || g; }

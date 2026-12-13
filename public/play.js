@@ -128,7 +128,7 @@
   let pingTxt = '';
   function showPing(ms) { pingTxt = (ms < 120 ? '🟢 ' : ms < 300 ? '🟡 ' : '🔴 ') + ms + 'ms'; const el = document.getElementById('ping'); if (el) el.textContent = pingTxt; }
   setInterval(() => { if (joined && document.visibilityState === 'visible') input({ pg: Date.now() }); }, 2500);
-  function topBar(extra) { const lb = ui && ui.layout === 'lobby' ? `<button class="newsbtn" id="newsBtn" type="button">🆕${newsSeen() ? '' : '<i></i>'}</button>` + langBtnHTML() : ''; return `<div class="top">${LANG === 'ar' ? lb : ''}${avatar(34)}<span>${esc(me.name || name)}</span><span class="sp"></span>${extra || ''}<span class="ping" id="ping">${pingTxt}</span>${LANG === 'en' ? lb : ''}</div>`; }
+  function topBar(extra) { const lb = ui && ui.layout === 'lobby' ? `<button class="newsbtn" id="newsBtn" type="button">🆕${newsSeen() ? '' : '<i></i>'}</button>` + langBtnHTML() : ''; return `<div class="top">${LANG === 'ar' ? lb : ''}${avatar(34)}<span>${esc(me.name || name)}</span><span class="sp"></span>${extra || ''}<span class="ping" id="ping">${pingTxt}</span>${LANG !== 'ar' ? lb : ''}</div>`; }
   const tag = (t) => (t ? `<span class="tag">${esc(t)}</span>` : '');
   function applyMe(m) { me.color = safeColor(m.color || me.color); me.name = m.name || name; if (m.av && typeof m.av === 'object') me.av = normAv(m.av); }
 
@@ -375,7 +375,7 @@
   function between(u) {
     $app.innerHTML = topBar(tag(TR('👑 المسؤول'))) + `
       <div class="stage">
-        <div class="col" style="width:30%">${avatar(Math.min(120, innerHeight * 0.3))}<div class="big" style="font-size:24px">${esc(u.title || '')}</div><div class="sub" style="font-size:14px">${esc(u.text || '')}${u.left > 0 ? (LANG === 'en' ? '<br>' + u.left + ' games left' : '<br>باقي ' + u.left + ' ألعاب') : ''}</div></div>
+        <div class="col" style="width:30%">${avatar(Math.min(120, innerHeight * 0.3))}<div class="big" style="font-size:24px">${esc(u.title || '')}</div><div class="sub" style="font-size:14px">${esc(u.text || '')}${u.left > 0 ? (L3('<br>باقي ' + u.left + ' ألعاب', '<br>' + u.left + ' games left', '<br>' + u.left + ' oyun kaldı')) : ''}</div></div>
         <div class="col grow">
           <div class="cmds">
             <button class="cmd go" data-c="go">${kic('fastForward', 30)}<b>${TR('اللعبة الجاية')}</b></button>
@@ -605,7 +605,7 @@
   document.addEventListener('click', (e) => {
     if (e.target.closest && e.target.closest('#newsBtn')) { e.preventDefault(); openNews(); vib(15); const d = document.querySelector('#newsBtn i'); if (d) d.remove(); return; }
     const b = e.target.closest && e.target.closest('#langBtn'); if (!b) return;
-    e.preventDefault(); saveLang(LANG === 'ar' ? 'en' : 'ar'); setDir(); vib(15);
+    e.preventDefault(); saveLang(nextLang(LANG)); setDir(); vib(15);
     if (ui) { render(ui); if (joined) input({ lang: LANG }); }
     else { const fc = document.getElementById('fCode'), fn = document.getElementById('fName'); if (fc) code = fc.value; if (fn && fn.value) name = fn.value; joinScreen(); }
   });

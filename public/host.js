@@ -218,7 +218,7 @@ function handleInput(pid, d) {
   if (d.a != null) p.in.a = d.a ? 1 : 0;
   if (d.b != null) p.in.b = d.b ? 1 : 0;
   if (d.pg) { net.to(pid, { t: 'pong', v: d.pg }); return; }
-  if (d.lang === 'ar' || d.lang === 'en') { if (p.lang !== d.lang) { p.lang = d.lang; sendUI(p); } return; }
+  if (okLang(d.lang)) { if (p.lang !== d.lang) { p.lang = d.lang; sendUI(p); } return; }
   if (phase === 'lobby') {
     if (d.poke) { p.bounce = 1; p.poke = 1; sfx('poke'); }
     if (d.ready != null) { p.ready = !!d.ready; p.bounce = 1; sfx(p.ready ? 'ding' : 'poke'); lobbyUIAll(); }
@@ -342,7 +342,7 @@ function audUI(a) {
 function audUIAll() { for (const a of audience.values()) audUI(a); }
 function audInput(a, d) {
   if (d.pg) { net.to(a.pid, { t: 'pong', v: d.pg }); return; }
-  if (d.lang === 'ar' || d.lang === 'en') { a.lang = d.lang; audUI(a); return; }
+  if (okLang(d.lang)) { a.lang = d.lang; audUI(a); return; }
   if (d.react != null) {
     const e = AUD_REACT[d.react | 0]; if (!e) return; const now = performance.now(); if (now - (a.lastR || 0) < 220) return; a.lastR = now;
     audFx.push({ e, x: rand(70, W - 70), y: H + 24, vx: rand(-25, 25), vy: rand(-230, -170), life: 2.4, s: rand(30, 42), wob: rand(0, 6) }); if (audFx.length > 45) audFx.shift();
@@ -662,12 +662,12 @@ function codeTiles(cx, cy, s = 1) {
 // ---------- زر اللغة (فوق عاليمين) ----------
 const LANG_BTN = { x: 24, y: 14, w: 128, h: 38 };
 function toggleLang() {
-  saveLang(LANG === 'ar' ? 'en' : 'ar'); _trCache.clear();
+  saveLang(nextLang(LANG)); _trCache.clear();
   for (const k in _thumbCache) delete _thumbCache[k]; for (const k in _layers) delete _layers[k];
   setDir(); transDOM(); sfx('tap');
   for (const p of players.values()) if (!p.lang) sendUI(p);
 }
-function transDOM() { const m = document.getElementById('mob'); if (m) m.innerHTML = LANG === 'ar' ? 'هاي صفحة الشاشة الكبيرة. إذا بدك تلعب من الجوال <a href="play">اضغط هون</a>' : 'This is the big screen page. To play from a phone <a href="play">tap here</a>'; }
+function transDOM() { const m = document.getElementById('mob'); if (m) m.innerHTML = L3('هذه صفحة الشاشة الكبيرة. إذا تبغى تلعب من الجوال <a href="play">اضغط هنا</a>', 'This is the big screen page. To play from a phone <a href="play">tap here</a>', 'Bu büyük ekran sayfası. Telefondan oynamak için <a href="play">buraya dokun</a>'); }
 function drawFlag(c, l, x, y, w, h) {
   c.save(); rrect(c, x, y, w, h, 4); c.clip();
   if (l === 'en') {
@@ -675,6 +675,10 @@ function drawFlag(c, l, x, y, w, h) {
     const X = (lw, col) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y + h); c.moveTo(x + w, y); c.lineTo(x, y + h); c.stroke(); };
     const P = (lw, col) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x + w / 2, y + h); c.moveTo(x, y + h / 2); c.lineTo(x + w, y + h / 2); c.stroke(); };
     X(h * 0.2, '#fff'); X(h * 0.08, '#C8102E'); P(h * 0.3, '#fff'); P(h * 0.17, '#C8102E');
+  } else if (l === 'tr') {
+    c.fillStyle = '#E30A17'; c.fillRect(x, y, w, h); const r = h * 0.27, cx = x + w * 0.4, cy = y + h / 2;
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill(); c.fillStyle = '#E30A17'; c.beginPath(); c.arc(cx + r * 0.27, cy, r * 0.8, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.18 : r * 0.42; c.lineTo(cx + r * 1.12 + Math.cos(a) * q, cy + Math.sin(a) * q); } c.fill();
   } else { c.fillStyle = '#16a34a'; c.fillRect(x, y, w, h); c.restore(); txt(c, 'ع', x + w / 2, y + h / 2 + 1, h * 0.8, '#fff', 'center', null); return; }
   c.restore();
 }
@@ -682,7 +686,7 @@ function drawLangBtn() {
   const b = LANG_BTN; tvZone('lang', b.x, b.y, b.w, b.h, toggleLang, 20);
   if (!gPill(ctx, b.x, b.y, b.w, b.h, 'White')) { rrect(ctx, b.x, b.y + 4, b.w, b.h, 20); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); rrect(ctx, b.x, b.y, b.w, b.h, 20); ctx.fillStyle = '#fff'; ctx.fill(); }
   drawFlag(ctx, LANG, b.x + 12, b.y + 8, 34, 21);
-  txt(ctx, LANG === 'ar' ? 'العربية' : 'English', b.x + 84, b.y + b.h / 2 - 1, 15, '#16326a', 'center', null);
+  txt(ctx, LANG_NAME[LANG], b.x + 84, b.y + b.h / 2 - 1, 15, '#16326a', 'center', null);
 }
 // زر 2D / 3D
 const MODE_BTN = { x: 546, y: 12, w: 100, h: 40 };
@@ -699,24 +703,24 @@ const NEWS_BTN = { x: 162, y: 14, w: 138, h: 38 };
 let newsOpen = false;
 function drawNewsBtn() {
   const b = NEWS_BTN; tvZone('news', b.x, b.y, b.w, b.h, () => { newsOpen = true; markNews(); sfx('ding'); }, 20);
-  if (gPill(ctx, b.x, b.y, b.w, b.h, 'Yellow')) txt(ctx, LANG === 'ar' ? 'شو الجديد؟' : "What's new?", b.x + b.w / 2, b.y + b.h / 2 - 2, 16, '#fff', 'center', 'rgba(120,60,0,.9)');
+  if (gPill(ctx, b.x, b.y, b.w, b.h, 'Yellow')) txt(ctx, L3('الجديد', "What's new?", 'Yenilikler'), b.x + b.w / 2, b.y + b.h / 2 - 2, 16, '#fff', 'center', 'rgba(120,60,0,.9)');
   else { rrect(ctx, b.x, b.y + 4, b.w, b.h, 20); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); rrect(ctx, b.x, b.y, b.w, b.h, 20); ctx.fillStyle = '#ffd23f'; ctx.fill();
-  txt(ctx, LANG === 'ar' ? '🆕 شو الجديد؟' : "🆕 What's new?", b.x + b.w / 2, b.y + b.h / 2, 15, '#16326a', 'center', null); }
+  txt(ctx, L3('🆕 الجديد', "🆕 What's new?", '🆕 Yenilikler'), b.x + b.w / 2, b.y + b.h / 2, 15, '#16326a', 'center', null); }
   if (!newsSeen()) { const p = 1 + Math.sin(T * 6) * 0.15; circle(ctx, b.x + b.w - 6, b.y + 4, 9 * p, '#ff4d6d'); txt(ctx, '!', b.x + b.w - 6, b.y + 5, 13, '#fff', 'center', null); }
 }
 function drawNews() {
   if (phase !== 'lobby') { newsOpen = false; return; }
   dim(0.7); const x = 150, y = 40, w = 660, h = 460; panel(ctx, x, y, w, h, 26, '#16326a');
-  title(ctx, LANG === 'ar' ? '🆕 شو الجديد؟' : "🆕 What's new?", 480, y + 40, 34);
+  title(ctx, L3('🆕 الجديد', "🆕 What's new?", '🆕 Yenilikler'), 480, y + 40, 34);
   let yy = y + 86; const rtl = LANG === 'ar', tx = rtl ? x + w - 34 : x + 34, al = rtl ? 'right' : 'left';
   for (const [i, n] of NEWS.entries()) {
     if (yy > y + h - 70) break;
     rrect(ctx, rtl ? x + w - 120 : x + 26, yy - 13, 94, 26, 13); ctx.fillStyle = i ? 'rgba(255,255,255,.15)' : '#3ee08f'; ctx.fill();
     txt(ctx, 'v' + n.v, rtl ? x + w - 73 : x + 73, yy, 15, i ? '#fff' : '#0b3d24', 'center', null); yy += 28;
-    for (const l of n[LANG]) { const lines = wrapLines(ctx, l, w - 80, 15); for (const ln of lines) { if (yy > y + h - 40) break; txt(ctx, ln, tx, yy, 15, i ? '#cdd5ff' : '#fff', al, null, 600); yy += 22; } }
+    for (const l of (n[LANG] || n.en)) { const lines = wrapLines(ctx, l, w - 80, 15); for (const ln of lines) { if (yy > y + h - 40) break; txt(ctx, ln, tx, yy, 15, i ? '#cdd5ff' : '#fff', al, null, 600); yy += 22; } }
     yy += 10;
   }
-  txt(ctx, LANG === 'ar' ? 'اضغط بأي مكان لتسكّر' : 'Click anywhere to close', 480, y + h - 16, 13, '#9fa8da', 'center', null, 600);
+  txt(ctx, L3('اضغط في أي مكان للإغلاق', 'Click anywhere to close', 'Kapatmak için herhangi bir yere tıkla'), 480, y + h - 16, 13, '#9fa8da', 'center', null, 600);
 }
 // لوحة زجاجية غامقة فوق منظر اللوبي (فخمة وما بتخبي الخلفية كلها)
 function glassPanel(c, x, y, w, h, r) {
@@ -765,8 +769,8 @@ function lobBtn(id, x, y, w, h, label, o = {}) {
 function drawLobby() {
   const list = online(), v = vip(), rtl = LANG === 'ar';
   // ---- فوق: اللغة والجديد ----
-  { const b = LANG_BTN; lobBtn('lang', b.x, b.y, b.w, b.h, '', { fn: toggleLang }); drawFlag(ctx, LANG, b.x + 14, b.y + 9, 30, 19); txt(ctx, LANG === 'ar' ? 'العربية' : 'English', b.x + 84, b.y + b.h / 2 - 1, 15, '#fff', 'center', null); }
-  { const b = NEWS_BTN; lobBtn('news', b.x, b.y, b.w, b.h, LANG === 'ar' ? 'شو الجديد؟' : "What's new?", { fill: ['#ffe58a', '#f3a51c'], ink: '#3b2200', size: 15, fn: () => { newsOpen = true; markNews(); sfx('ding'); } });
+  { const b = LANG_BTN; lobBtn('lang', b.x, b.y, b.w, b.h, '', { fn: toggleLang }); drawFlag(ctx, LANG, b.x + 14, b.y + 9, 30, 19); txt(ctx, LANG_NAME[LANG], b.x + 84, b.y + b.h / 2 - 1, 15, '#fff', 'center', null); }
+  { const b = NEWS_BTN; lobBtn('news', b.x, b.y, b.w, b.h, L3('الجديد', "What's new?", 'Yenilikler'), { fill: ['#ffe58a', '#f3a51c'], ink: '#3b2200', size: 15, fn: () => { newsOpen = true; markNews(); sfx('ding'); } });
     if (!newsSeen()) { const q = 1 + Math.sin(T * 6) * 0.15; circle(ctx, b.x + b.w - 6, b.y + 4, 9 * q, '#ff4d6d'); txt(ctx, '!', b.x + b.w - 6, b.y + 5, 13, '#fff', 'center', null); } }
   drawModeBtn();
   if (typeof window.lammaBack === 'function') lobBtn('l_back', 312, 14, 120, 38, TR('↩ تغيير الجهاز'), { fn: window.lammaBack, size: 13 });
@@ -844,7 +848,7 @@ let introVid = null, introVidId = null;
 const CLIPS_OK = typeof PET_SHEETS === 'undefined' && /^https?:/.test(location.protocol);
 function clipFor(g) {
   if (!CLIPS_OK || !g) return null;
-  if (introVidId !== g.id) { introVidId = g.id; if (introVid) { try { introVid.pause(); } catch (e) {} } introVid = document.createElement('video'); introVid.muted = true; introVid.loop = true; introVid.playsInline = true; introVid.setAttribute('playsinline', ''); introVid.preload = 'auto'; introVid.src = 'media/clips/' + g.id + '.mp4'; introVid.play().catch(() => {}); }
+  const vk = g.id + '|' + LANG; if (introVidId !== vk) { introVidId = vk; if (introVid) { try { introVid.pause(); } catch (e) {} } introVid = document.createElement('video'); introVid.muted = true; introVid.loop = true; introVid.playsInline = true; introVid.setAttribute('playsinline', ''); introVid.preload = 'auto'; introVid.src = 'media/clips/' + (LANG === 'ar' ? '' : LANG + '/') + g.id + '.mp4'; /* فيديو الشرح بلغة الشاشة */ introVid.play().catch(() => {}); }
   return introVid.readyState >= 2 && introVid.videoWidth ? introVid : null;
 }
 function drawIntroVideo(g, v) {
@@ -857,8 +861,9 @@ function drawIntroVideo(g, v) {
   rrect(ctx, vx + 10, vy + 10, 112, 30, 15); ctx.fillStyle = 'rgba(6,18,52,.7)'; ctx.fill(); txt(ctx, TR('الجولة ') + (party.i + 1) + '/' + party.rounds, vx + 66, vy + 25, 14, '#ffd23f', 'center', null);
   if (g.meta.tag) { rrect(ctx, vx + vw - 112, vy + 10, 102, 30, 15); ctx.fillStyle = g.meta.c2; ctx.fill(); txt(ctx, g.meta.tag, vx + vw - 61, vy + 25, 14, '#1b1140', 'center', null); }
   emo(ctx, '▶', vx + 26, vy + vh - 22, 18);
-  title(ctx, g.title, W / 2, 349, 40, '#ffffff', '#1b2a57');
-  emo(ctx, '🎯', 168, 378, 20); txtWrap(ctx, g.desc || '', W / 2 + 6, 378, 600, 15, 'rgba(255,255,255,.93)', 1.35);
+  const dn = wrapLines(ctx, TR(g.desc || ''), 600, 15).length, big = dn > 2; // شرح طويل: خط أصغر والعنوان لفوق شوي
+  title(ctx, g.title, W / 2, big ? 340 : 349, big ? 36 : 40, '#ffffff', '#1b2a57');
+  emo(ctx, '🎯', 168, 378, 20); txtWrap(ctx, g.desc || '', W / 2 + 6, big ? 384 : 378, big ? 650 : 600, big ? 13 : 15, 'rgba(255,255,255,.93)', big ? 1.28 : 1.35);
   emo(ctx, '🎮', 168, 414, 20); txt(ctx, g.hint || '', W / 2 + 6, 414, 15, '#ffe58a', 'center', null, 600);
   kicon(ctx, 'phone', 640, 438, 20); kicon(ctx, CTRL_ICON[g.controls] || 'gamepad', 616, 438, 18); txt(ctx, CTRL_TXT[g.controls] || '', 480, 438, 15, '#cdeeff', 'center', null);
   const prog = clamp(pt / 12, 0, 1);
@@ -924,7 +929,7 @@ function drawResult(g) {
 function drawScores() {
   const list = [...players.values()].sort((a, b) => b.score - a.score);
   const n = list.length, max = Math.max(1, ...list.map((p) => p.score));
-  { const tw = LANG === 'en' ? 175 : 160; kicon(ctx, 'trophy', 480 + tw, 46, 34); title(ctx, TR('الترتيب العام'), 480, 46, 40, '#ffd23f', '#1b2a57'); kicon(ctx, 'trophy', 480 - tw, 46, 34); }
+  { const tw = LANG === 'ar' ? 160 : 175; kicon(ctx, 'trophy', 480 + tw, 46, 34); title(ctx, TR('الترتيب العام'), 480, 46, 40, '#ffd23f', '#1b2a57'); kicon(ctx, 'trophy', 480 - tw, 46, 34); }
   const R = party.rounds, done = party.i + 1, dg = Math.min(22, 640 / R);
   for (let i = 0; i < R; i++) { const x = W / 2 + (i - (R - 1) / 2) * dg; circle(ctx, x, 90, i < done ? 6 : 4, i < done - 1 ? '#ffd23f' : i === done - 1 ? '#fff' : 'rgba(255,255,255,.2)'); }
   txt(ctx, done >= R ? TR('آخر جولة خلصت… مين البطل؟ 🥁') : TR('الجولة ') + done + TR(' من ') + R, W / 2, 112, 15, 'rgba(255,255,255,.75)', 'center', null, 600);
