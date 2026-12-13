@@ -224,6 +224,7 @@ function toLang(s, l) {
   const M = LP_META[l]; if (!M) return s; const idx = l === 'tr' ? 2 : 0;
   s = s.replace('<html lang="ar" dir="rtl">', '<html lang="' + l + '" dir="ltr">');
   s = s.replace(/(data-t="([^"<>]*)">)([^<]*)</g, (m, open, all, inner) => { const p = all.split('|'); const v = p[idx] || p[0]; return inner.trim() === (p[1] || '').trim() ? open + v + '<' : m; });
+  s = s.replace(/(<h1 data-t="([^"]*)">)[\s\S]*?(<\/h1>)/, (m, open, all, close) => { const p = all.split('|'); return open + (p[idx] || p[0]) + close; }); // العنوان الكبير فيه <span>
   s = s.replace(/<title>[^<]*<\/title>/, '<title>' + M.title + '</title>');
   s = s.replace(/<meta name="description" content="[^"]*">/, '<meta name="description" content="' + M.desc + '">');
   s = s.replace(/<meta property="og:title" content="[^"]*">/, '<meta property="og:title" content="' + M.title + '">');
