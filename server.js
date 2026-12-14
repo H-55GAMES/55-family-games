@@ -129,6 +129,12 @@ function stDigest(k) {
   tgSend(`📊 دار 55 — ملخص ${k}\n\n👀 زيارات الصفحة: ${d.visits} (أشخاص مختلفين: ${d.uniq})\n📺 غرف انفتحت: ${d.rooms}\n📱 لاعبين دخلوا: ${d.players}\n🎉 سهرات: ${d.parties}\n🎮 ألعاب انلعبت: ${d.starts} (كمّلوها: ${d.finishes})\n⏱️ دقايق لعب: ${Math.round(d.minutes)}\n\n🏆 أكتر الألعاب:\n${top}\n\n🔗 من وين إجوا: ${refs}`).catch(() => {});
 }
 let stLastDay = dayKey();
+// إبقاء الموقع صاحي: الخطة المجانية على Render بتنيّم السيرفر بعد 15 دقيقة بدون زيارات،
+// فالسيرفر بيزور حاله من برّا كل 10 دقايق (بس على Render)
+if (process.env.RENDER) {
+  const selfUrl = (process.env.SELF_URL || (process.env.CANON_HOST ? 'https://' + process.env.CANON_HOST : process.env.RENDER_EXTERNAL_URL || 'https://dar55.com')).replace(/\/$/, '') + '/healthz';
+  setInterval(() => { fetch(selfUrl, { headers: { 'User-Agent': 'dar55-keepalive' } }).catch(() => {}); }, 10 * 60e3).unref();
+}
 setInterval(() => { stSave(); const k = dayKey(); if (k !== stLastDay) { stDigest(stLastDay); stLastDay = k; stBackup(true); } else if (stDirty || Date.now() - stBackupAt > 3 * 3600e3) stBackup(false); }, 60e3).unref();
 let stExiting = false; for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { if (stExiting) return; stExiting = true; stDirty = true; stSave(); try { await Promise.race([stBackup(true), new Promise((r) => setTimeout(r, 8000))]); } catch {} process.exit(0); });
 stRestore();
@@ -174,6 +180,7 @@ const server = http.createServer((req, res) => {
   // التلفزيون بيفتح الشاشة الكبيرة مباشرة (بدون صفحة الهبوط)، إلا إذا الرابط فيه ?home
   const TV_UA = /SmartTV|SMART-TV|Tizen|Web0S|WebOS|NetCast|BRAVIA|HbbTV|VIDAA|AFT[A-Z]|CrKey|GoogleTV|Android TV|AppleTV|Roku|Opera TV|PhilipsTV|Viera/i;
   const isTV = TV_UA.test(String(req.headers['user-agent'] || '')) && !/[?&]home\b/.test(req.url || '');
+  if (url === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); return res.end('ok'); }
   if (url === '/api/suggest' && req.method === 'POST') return handleSuggest(req, res);
   if (url === '/admin/suggestions') return adminPage(req, res);
   if (url === '/api/ev' && req.method === 'POST') return handleEv(req, res);
